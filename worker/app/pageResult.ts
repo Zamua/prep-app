@@ -13,6 +13,8 @@ export interface Upload {
 export interface PageRequest {
   /** Path parameters, already decoded. */
   params: Record<string, string>;
+  /** The route's `{name:int}` parameters, parsed. */
+  ids: Record<string, number>;
   query: URLSearchParams;
   /** The urlencoded body, empty on a GET. */
   form: URLSearchParams;
@@ -44,3 +46,11 @@ export const page = (name: string, context: Record<string, unknown>, status?: nu
 export const redirect = (to: string): PageResult => ({ redirect: to, status: 303 });
 export const redirectBack = (to: string): PageResult => ({ redirect: to, back: true, status: 303 });
 export const empty = (status = 204): PageResult => ({ empty: true, status });
+
+/** A `{name:int}` path parameter. Missing means the handler is mounted on a
+ * route that does not declare it, a wiring bug rather than a bad request. */
+export function idParam(req: Pick<PageRequest, 'ids'>, name: string): number {
+  const id = req.ids[name];
+  if (id === undefined) throw new Error(`route declares no {${name}:int}`);
+  return id;
+}

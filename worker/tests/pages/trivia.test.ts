@@ -233,8 +233,10 @@ const NO_RUNNER: WorkflowRunner = {
 
 const learned = (regex: string): string => JSON.stringify({ verdict: 'right', feedback: 'ok', regex_update: regex });
 
+// Digit-valued params stand for the route's `{name:int}` ids, as the router parses them.
 const pageReq = (params: Record<string, string>, form: Record<string, string>): PageRequest => ({
   params,
+  ids: Object.fromEntries(Object.entries(params).filter(([, v]) => /^\d+$/.test(v)).map(([k, v]) => [k, Number(v)])),
   query: new URLSearchParams(),
   form: new URLSearchParams(form),
   htmx: false,

@@ -188,6 +188,7 @@ describe('the export ceiling', () => {
 
   const request = (name: string): PageRequest => ({
     params: { name },
+    ids: {},
     query: new URLSearchParams(),
     form: new URLSearchParams(),
     htmx: false,

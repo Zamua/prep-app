@@ -22,7 +22,7 @@ import { AppError, badRequest, notFound } from '../errors.js';
 import { requireFundedWorkflow } from '../agent/funding.js';
 import { planStartInput, triviaStartInput } from '../jobs/startInput.js';
 import { agentAvailable } from '../pageContext.js';
-import { empty, page, redirect, redirectBack, type PageRequest, type PageResult } from '../pageResult.js';
+import { empty, page, redirect, redirectBack, idParam, type PageRequest, type PageResult } from '../pageResult.js';
 import { NotAnApkg, RunnerUnavailable, ZipEntryTooLarge, type ApkgReader, type ApkgWriter, type Random, type UserRepos, type WorkflowRunner, type ZipCodec } from '../ports.js';
 import { parseQuestionForm, questionFormFromEntity } from './questionForm.js';
 import { RETENTION_PRESETS, parseFloatLiteral } from '../settings/srs.js';
@@ -447,12 +447,12 @@ function questionAndDeck(repos: UserRepos, qid: number): { q: Question; deckName
 }
 
 export function questionEditForm(repos: UserRepos, req: PageRequest): PageResult {
-  const { q, deckName } = questionAndDeck(repos, Number(req.params['qid']));
+  const { q, deckName } = questionAndDeck(repos, idParam(req, 'qid'));
   return page('question_edit.html', { deck_name: deckName, q, form: questionFormFromEntity(q), error: null });
 }
 
 export function questionEditSubmit(repos: UserRepos, req: PageRequest): PageResult {
-  const qid = Number(req.params['qid']);
+  const qid = idParam(req, 'qid');
   const { q, deckName } = questionAndDeck(repos, qid);
   const { question, raw, error } = parseQuestionForm(req.form);
   if (error !== null || question === null) return page('question_edit.html', { deck_name: deckName, q, form: raw, error }, 400);
@@ -461,7 +461,7 @@ export function questionEditSubmit(repos: UserRepos, req: PageRequest): PageResu
 }
 
 function setSuspended(repos: UserRepos, req: PageRequest, suspended: boolean): PageResult {
-  const qid = Number(req.params['qid']);
+  const qid = idParam(req, 'qid');
   const q = repos.questions.get(qid);
   if (q === null) throw notFound(QUESTION_NOT_FOUND);
   repos.questions.setSuspended(qid, suspended);
@@ -474,7 +474,7 @@ export const questionSuspend = (repos: UserRepos, req: PageRequest): PageResult 
 export const questionUnsuspend = (repos: UserRepos, req: PageRequest): PageResult => setSuspended(repos, req, false);
 
 export async function questionImprove(repos: UserRepos, req: PageRequest, deps: DeckDeps): Promise<PageResult> {
-  const qid = Number(req.params['qid']);
+  const qid = idParam(req, 'qid');
   const q = repos.questions.get(qid);
   if (q === null) throw notFound(QUESTION_NOT_FOUND);
   const prompt = (req.form.get('prompt') ?? '').trim();

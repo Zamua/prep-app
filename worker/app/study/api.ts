@@ -490,7 +490,7 @@ export function authorCard(deps: StudyDeps, body: unknown): ApiResult {
   const prompt = String(o['prompt']).trim();
   const answer = String(o['answer']).trim();
   if (!prompt || !answer) return error(422, 'invalid_card', 'both the front and the back are required');
-  let deckId = o['deck_id'] === undefined || o['deck_id'] === null ? null : Number(o['deck_id']);
+  let deckId = optionalInt(o, 'deck_id');
   if (deckId === null) deckId = repos.decks.getOrCreate(INBOX_DECK);
   const deckType = repos.decks.getType(deckId);
   if (deckType === null) return notFound('deck');

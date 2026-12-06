@@ -2,7 +2,7 @@
 // the response that mints it and nowhere else - never persisted to a
 // session, never in a query string, never returned by a GET.
 import { assembleToken, maskToken, SECRET_BYTES } from '../../domain/pat.js';
-import { HTML, page, type PageRequest, type PageResult } from '../pageResult.js';
+import { HTML, page, idParam, type PageRequest, type PageResult } from '../pageResult.js';
 import type { Hasher, Random, UserRepos } from '../ports.js';
 
 function render(repos: UserRepos, extra: { created_plaintext?: string | null; flash?: string | null } = {}): PageResult {
@@ -29,7 +29,7 @@ export async function apiTokenCreate(
 }
 
 export function apiTokenDelete(repos: UserRepos, req: PageRequest): PageResult {
-  repos.tokens.delete(Number(req.params['token_id']));
+  repos.tokens.delete(idParam(req, 'token_id'));
   // The htmx form swaps `closest tr` with the body, so an empty 200
   // removes the row in place instead of scrolling to the top.
   if (req.hxHeader) return { text: '', status: 200, headers: { 'content-type': HTML } };
