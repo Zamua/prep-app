@@ -99,6 +99,8 @@ worker/
 │   ├── compose.ts         THE COMPOSITION ROOT. Only file that names adapters
 │   ├── cells/             UserCell, DirectoryCell, InstantLimiterCell, JobCell
 │   │   ├── router.ts      the cell-side route table + identity gates
+│   │   ├── user/          UserCell work by concern: alarm, merge, migration, deletion
+│   │   ├── rpc.ts         the harness, migration and move RPCs
 │   │   ├── routes/        pages.ts, api.ts, jobs.ts, adapt.ts
 │   │   └── seed/          seed profiles for local and test targets
 │   ├── adapters/
