@@ -159,6 +159,14 @@ function decodeSegment(segment: string): JwtPayload | null {
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const asString = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
 
+type RefusalDetail = Record<string, string | boolean>;
+
+/** Why a presented session was not accepted. Never the token or who it names. */
+function refused(reason: string, detail: RefusalDetail = {}): null {
+  console.warn(JSON.stringify({ event: 'session-refused', reason, ...detail }));
+  return null;
+}
+
 /**
  * Verifies a Clerk session JWT. A credential that is present but fails any
  * check answers null, exactly as a missing one does: a forged token is an
@@ -172,21 +180,31 @@ export class ClerkVerifier {
     private readonly fetchImpl: typeof fetch = fetch,
   ) {}
 
-  async verify(token: string): Promise<JwtPayload | null> {
+  /** `seen` is what the caller knows about the request, for the refusal line. */
+  async verify(token: string, seen: RefusalDetail = {}): Promise<JwtPayload | null> {
     const parts = token.split('.');
-    if (parts.length !== 3) return null;
+    if (parts.length !== 3) return refused('malformed', seen);
     const [rawHeader, rawPayload, rawSignature] = parts as [string, string, string];
     const header = decodeSegment(rawHeader);
     const payload = decodeSegment(rawPayload);
-    if (!header || !payload) return null;
-    if (header['alg'] !== 'RS256') return null;
+    if (!header || !payload) return refused('malformed', seen);
+    if (header['alg'] !== 'RS256') return refused('algorithm', seen);
     // Before the signature, so a dead token is refused without needing keys.
-    if (!this.claimsOk(payload)) return null;
+    const claim = this.badClaim(payload);
+    if (claim) return refused(claim, claim === 'expired' ? { ...seen, pastExpiry: this.pastExpiry(payload) } : seen);
     const signature = b64Decode(rawSignature.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (rawSignature.length % 4)) % 4));
-    if (!signature) return null;
+    if (!signature) return refused('malformed', seen);
     const kid = asString(header['kid']);
-    if (!(await this.signatureOk(kid, `${rawHeader}.${rawPayload}`, signature))) return null;
+    if (!(await this.signatureOk(kid, `${rawHeader}.${rawPayload}`, signature))) return refused('signature', seen);
     return payload;
+  }
+
+  /** Coarse, to tell a refresh that was late from a tab that slept. */
+  private pastExpiry(payload: JwtPayload): string {
+    const exp = num(payload['exp']);
+    if (exp === null) return 'no-exp';
+    const seconds = this.clock.now().getTime() / 1000 - exp;
+    return seconds < 30 ? '<30s' : seconds < 120 ? '<120s' : '120s+';
   }
 
   private async signatureOk(kid: string | null, signed: string, signature: Uint8Array): Promise<boolean> {
@@ -199,17 +217,17 @@ export class ClerkVerifier {
     return (await checkSignature(fresh, kid, signed, signature)) === 'ok';
   }
 
-  private claimsOk(payload: JwtPayload): boolean {
-    if (asString(payload['iss']) !== this.config.issuer) return false;
-    if (!asString(payload['sub'])) return false;
+  private badClaim(payload: JwtPayload): string | null {
+    if (asString(payload['iss']) !== this.config.issuer) return 'issuer';
+    if (!asString(payload['sub'])) return 'subject';
     const now = this.clock.now().getTime();
     const exp = num(payload['exp']);
-    if (exp === null || exp * 1000 + CLOCK_SKEW_MS <= now) return false;
+    if (exp === null || exp * 1000 + CLOCK_SKEW_MS <= now) return 'expired';
     const nbf = num(payload['nbf']);
-    if (nbf !== null && nbf * 1000 - CLOCK_SKEW_MS > now) return false;
+    if (nbf !== null && nbf * 1000 - CLOCK_SKEW_MS > now) return 'not-yet-valid';
     const azp = asString(payload['azp']);
-    if (azp !== null && !this.config.authorizedParties.includes(azp)) return false;
-    return true;
+    if (azp !== null && !this.config.authorizedParties.includes(azp)) return 'authorized-party';
+    return null;
   }
 }
 
@@ -247,6 +265,15 @@ export function frontendApiHost(publishableKey: string): string | null {
   return host || null;
 }
 
+/** Only a browser Clerk has marked is worth a line: a visitor has neither cookie. */
+function missingSession(request: Request): null {
+  const cookies = parseCookieHeader(request.headers.get('cookie'));
+  const uat = cookies[CLIENT_UAT_COOKIE]?.trim();
+  if (uat === undefined) return null;
+  if (uat !== '0') return refused('no-session-cookie');
+  return cookies[SESSION_COOKIE] ? refused('client-uat-zero') : null;
+}
+
 export class ClerkProvider implements IdentityProvider {
   readonly name = 'clerk';
 
@@ -257,8 +284,9 @@ export class ClerkProvider implements IdentityProvider {
 
   async identify(request: Request): Promise<Identity | null> {
     const token = bearerOrSessionCookie(request);
-    if (!token) return null;
-    const payload = await this.verifier.verify(token);
+    if (!token) return missingSession(request);
+    const uat = parseCookieHeader(request.headers.get('cookie'))[CLIENT_UAT_COOKIE]?.trim();
+    const payload = await this.verifier.verify(token, { clientUat: Boolean(uat) && uat !== '0' });
     return payload ? identityFromClaims(payload) : null;
   }
 

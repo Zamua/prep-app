@@ -280,6 +280,24 @@ describe('the verifier', () => {
     warn.mockRestore();
   });
 
+  it('logs why a session was refused, without the token or its subject', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { verifier } = verifierOn([primary.jwk]);
+    const provider = new ClerkProvider(CONFIG, verifier);
+    const ask = (cookie: string) => provider.identify(req('/', { headers: { cookie } }));
+    await ask(`__session=${jwt({ ...BASE, exp: unix - 10 })}`);
+    await ask('__client_uat=1');
+    await ask('__client_uat=0; __session=x');
+    await ask('__client_uat=0');
+    await ask('');
+    expect(warn.mock.calls.map((c) => JSON.parse(c[0] as string))).toEqual([
+      { event: 'session-refused', reason: 'expired', clientUat: false, pastExpiry: '<30s' },
+      { event: 'session-refused', reason: 'no-session-cookie' },
+      { event: 'session-refused', reason: 'client-uat-zero' },
+    ]);
+    warn.mockRestore();
+  });
+
   it('fetches the JWKS once for concurrent verifications', async () => {
     const f = jwksFetch([primary.jwk]);
     const verifier = new ClerkVerifier(CONFIG, clock, f);
