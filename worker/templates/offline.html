@@ -21,9 +21,10 @@
   {# index.css opts into cross-document view transitions. A skipped one
      (reduced motion, hidden tab, headless) rejects its internal promise
      before any script can hold it, so the absorber must be a classic
-     head script in every document that loads that stylesheet. #}
-  <script src="{{ root }}/static/js/v{{ build }}/modules/view-transition-absorber.js"></script>
+     head script in every document that loads that stylesheet, placed
+     after the link so the parser waits for the CSS (see base.html). #}
   <link rel="stylesheet" href="{{ root }}/static/css/v{{ build }}/index.css">
+  <script src="{{ root }}/static/js/v{{ build }}/modules/view-transition-absorber.js"></script>
   <script type="module" src="{{ root }}/static/js/v{{ build }}/offline/offline-app.js"></script>
 </head>
 <body class="page-offline">

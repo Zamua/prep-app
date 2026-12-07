@@ -24,9 +24,12 @@
   {# index.css opts into cross-document view transitions. A skipped one
      (reduced motion, hidden tab, headless) rejects its internal promise
      before any script can hold it, so the absorber must be a classic
-     head script in every document that loads that stylesheet. #}
-  <script src="{{ root }}/static/js/v{{ build_token|default(0) }}/modules/view-transition-absorber.js"></script>
+     head script in every document that loads that stylesheet. It comes
+     AFTER the stylesheet link: that holds the parser until the CSS is in,
+     without which an uncached page can be revealed before its opt-in is
+     known and the transition is aborted. #}
   <link rel="stylesheet" href="{{ root }}/static/css/v{{ build_token|default(0) }}/index.css">
+  <script src="{{ root }}/static/js/v{{ build_token|default(0) }}/modules/view-transition-absorber.js"></script>
 
   {# PWA install — manifest + iOS-specific meta. iOS doesn't read the
      manifest's icons[]; it reads `apple-touch-icon` instead, and the home
