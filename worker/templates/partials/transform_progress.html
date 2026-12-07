@@ -165,14 +165,14 @@
                   <span class="transform-bucket-count">({{ qids|length }})</span>
                 </header>
                 <ul class="transform-list">
-                  {% for qid in qids|slice(0, 6) %}<li class="transform-list-item"><span class="transform-list-id">№ {{ qid }}</span></li>{% endfor %}
+                  {% for qid in qids|slice(0, 6) %}<li class="transform-list-item"><span class="transform-list-id">№ {{ qid|shown_number }}</span></li>{% endfor %}
                   {% if qids|length > 6 %}<li class="transform-list-more">+ {{ qids|length - 6 }} more</li>{% endif %}
                 </ul>
               </section>
             {% endfor %}
           {% else %}
             <ul class="transform-list">
-              {% for qid in dels|slice(0, 6) %}<li class="transform-list-item"><span class="transform-list-id">№ {{ qid }}</span></li>{% endfor %}
+              {% for qid in dels|slice(0, 6) %}<li class="transform-list-item"><span class="transform-list-id">№ {{ qid|shown_number }}</span></li>{% endfor %}
               {% if dels|length > 6 %}<li class="transform-list-more">+ {{ dels|length - 6 }} more</li>{% endif %}
             </ul>
           {% endif %}
@@ -201,7 +201,7 @@
           <ul class="transform-list">
             {% for r in deck_renames %}
               <li class="transform-list-item">
-                <span class="transform-list-prompt">deck № {{ r.deck_id }} → <strong>{{ r.new_name }}</strong></span>
+                <span class="transform-list-prompt">deck № {{ r.deck_id|shown_number }} → <strong>{{ r.new_name }}</strong></span>
               </li>
             {% endfor %}
           </ul>
@@ -221,7 +221,7 @@
                 <span class="transform-bucket-count">({{ qids|length }})</span>
               </header>
               <ul class="transform-list">
-                {% for qid in qids|slice(0, 6) %}<li class="transform-list-item"><span class="transform-list-id">№ {{ qid }}</span></li>{% endfor %}
+                {% for qid in qids|slice(0, 6) %}<li class="transform-list-item"><span class="transform-list-id">№ {{ qid|shown_number }}</span></li>{% endfor %}
                 {% if qids|length > 6 %}<li class="transform-list-more">+ {{ qids|length - 6 }} more</li>{% endif %}
               </ul>
             </section>
@@ -237,7 +237,7 @@
           <ul class="transform-list">
             {% for did in deck_dels %}
               <li class="transform-list-item">
-                <span class="transform-list-id">{{ get(deck_id_to_name, did) or ('deck № ' ~ did) }}</span>
+                <span class="transform-list-id">{{ get(deck_id_to_name, did) or ('deck № ' ~ (did|shown_number)) }}</span>
               </li>
             {% endfor %}
           </ul>

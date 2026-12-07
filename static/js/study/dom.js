@@ -85,3 +85,9 @@ export function humanMinutes(m) {
   const months = Math.floor(days / 30);
   return months + " month" + (months > 1 ? "s" : "");
 }
+
+// The number a card is shown as: its id's place in the user's block of ids
+// (worker/domain/ids.ts).
+export function shownNumber(id) {
+  return id % 2 ** 32;
+}

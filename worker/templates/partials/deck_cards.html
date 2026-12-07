@@ -7,9 +7,9 @@
             data-qid="{{ q.id }}"
             tabindex="0"
             role="button"
-            aria-label="Preview card {{ q.id }}">
+            aria-label="Preview card {{ q.id|shown_number }}">
           <header class="qcard-head">
-            <span class="qcard-num">№ {{ q.id }}</span>
+            <span class="qcard-num">№ {{ q.id|shown_number }}</span>
             <span class="qcard-tags">
               <span class="tag tag-type tag-{{ q.type }}">{{ q.type }}</span>
               {# Topic can be long; chip truncates with ellipsis (CSS).
@@ -29,7 +29,7 @@
              on click. #}
           <template class="qcard-preview-tpl">
             <header class="card-preview-head">
-              <span class="qcard-num">№ {{ q.id }}</span>
+              <span class="qcard-num">№ {{ q.id|shown_number }}</span>
               <span class="qcard-tags">
                 <span class="tag tag-type tag-{{ q.type }}">{{ q.type }}</span>
                 {% if q.topic %}<span class="tag tag-topic">{{ q.topic }}</span>{% endif %}
@@ -87,6 +87,7 @@
                 <button type="button"
                         class="qcard-action qcard-action--improve"
                         data-qid="{{ q.id }}"
+                        data-number="{{ q.id|shown_number }}"
                         data-prompt="{{ q.prompt|slice(0, 200) }}"
                         aria-label="Improve this card with AI">
                   {{ icon('sparkle', class_='icon icon-inline') }}

@@ -13,7 +13,7 @@
 // markdown renderer (whose output is safe for innerHTML by
 // construction), everything else is textContent only.
 
-import {el, icon, sectionEyebrow, humanMinutes} from "./dom.js";
+import {el, icon, sectionEyebrow, humanMinutes, shownNumber} from "./dom.js";
 import {markdownHTML} from "./markdown.js";
 
 // ---- pending affordance ------------------------------------------------
@@ -63,7 +63,7 @@ export function studyNav(card, onPause) {
   back.addEventListener("click", () => onPause());
   nav.appendChild(back);
   nav.appendChild(
-    el("span", "card-id", card.question_id ? "№ " + card.question_id : "new card")
+    el("span", "card-id", card.question_id ? "№ " + shownNumber(card.question_id) : "new card")
   );
   return nav;
 }

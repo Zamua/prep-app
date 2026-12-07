@@ -7,6 +7,7 @@
 //
 // Per-card data flows in via dataset attrs on the trigger button:
 //   data-qid="123"             — the question id (used for the action)
+//   data-number="1"            — the number the card is shown as
 //   data-prompt="…"            — the card's rendered prompt (preview)
 //
 // Usage:
@@ -41,7 +42,7 @@ export function init({rootPath = ""} = {}) {
     form.action = `${rootPath}/question/${qid}/improve`;
     if (ctx) {
       ctx.innerHTML =
-        `<span class="improve-card-num">№ ${qid}</span> ` +
+        `<span class="improve-card-num">№ ${btn.dataset.number}</span> ` +
         escapeHtml(cardPrompt) +
         (cardPrompt.length >= 200 ? "…" : "");
     }
