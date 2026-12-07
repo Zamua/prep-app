@@ -5,7 +5,7 @@
 //
 // The two LLM steps run in the JobCell, which holds no repositories, so
 // everything they read about the deck arrives in the job input.
-import { canonicalType, lacksChoices, OPTIONAL_FIELDS, pickOptional } from '../../domain/cards.js';
+import { generatedType, OPTIONAL_FIELDS, storableType, pickOptional } from '../../domain/cards.js';
 import type { NewQuestion, QuestionType } from '../entities.js';
 import type { UserRepos } from '../ports.js';
 import { llmStep, type StepOutput, type WriteStepContext } from './registry.js';
@@ -266,8 +266,6 @@ export const expandStep = llmStep(async (ctx) => {
   const item = ctx.itemInput as PlanItem;
   const text = await ctx.agent.complete({ system: '', user: buildExpandPrompt(input, item) });
   const card = parseCardJson(text);
-  // Refused here, so the expansion is skipped like any other bad answer.
-  if (lacksChoices(card.type, card.choices)) throw new CardParseError(`card has no choices: ${card.type}`);
   // Backfill from the plan when the model dropped the tag.
   if (!card.topic && item.topic) card.topic = item.topic;
   const total = priorRound(ctx.outputs['plan'])?.items.length ?? 0;
@@ -276,9 +274,9 @@ export const expandStep = llmStep(async (ctx) => {
 });
 
 /** The column form of a generated card. A code card with no language falls
- * back to `go`; a type no list names is stored as the model spelled it. */
+ * back to `go`. */
 export function toNewQuestion(card: GeneratedCard): NewQuestion {
-  const type = canonicalType(card.type);
+  const type = generatedType(card.type) ?? card.type;
   return {
     type: type as QuestionType,
     prompt: card.prompt,
@@ -297,6 +295,9 @@ export function resolveDeck(repos: UserRepos, input: Readonly<Record<string, unk
   return repos.decks.getOrCreate(asString(input['deckName']));
 }
 
+/** An insert's value for a card it did not store. */
+const DROPPED = 'dropped';
+
 /**
  * One card into the deck, under `<jobId>-insert-<i>`. The key is looked up
  * first and recorded beside the row in one transaction, so a card can never
@@ -304,6 +305,13 @@ export function resolveDeck(repos: UserRepos, input: Readonly<Record<string, unk
  */
 export const planInsert = async (ctx: WriteStepContext): Promise<StepOutput> => {
   const card = coerceCard(ctx.itemInput);
+  const prior = (ctx.outputs['insert'] as (number | typeof DROPPED)[] | undefined) ?? [];
+  const added = prior.filter((v): v is number => typeof v === 'number');
+  const dropped = prior.filter((v) => v === DROPPED).length;
+  if (storableType(card.type, card.choices) === null) {
+    console.warn(`job ${ctx.jobId}: dropped a generated card of type ${JSON.stringify(card.type.slice(0, 40))} with ${card.choices?.length ?? 0} choices`);
+    return { value: DROPPED, progress: planResult(added, dropped + 1) };
+  }
   const qid = ctx.repos.tx.sync(() => {
     const found = ctx.repos.idempotency.findQuestion(ctx.stepKey);
     if (found !== null) return found;
@@ -311,6 +319,5 @@ export const planInsert = async (ctx: WriteStepContext): Promise<StepOutput> => 
     ctx.repos.idempotency.recordQuestion(ctx.stepKey, id);
     return id;
   });
-  const added = [...((ctx.outputs['insert'] as number[] | undefined) ?? []), qid];
-  return { value: qid, progress: planResult(added) };
+  return { value: qid, progress: planResult([...added, qid], dropped) };
 };

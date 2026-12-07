@@ -1,9 +1,9 @@
-// What a write accepts: the type in its canonical spelling, and no new choice
-// card without choices.
-import { describe, expect, it } from 'vitest';
+// What a write accepts: a type in its canonical spelling, no new choice card
+// without choices, and from a model no type outside the list.
+import { describe, expect, it, vi } from 'vitest';
 import { csvToDeck } from '../app/api/deckIo.js';
 import { dispatch } from '../app/api/mcp.js';
-import { expandStep, toNewQuestion } from '../app/jobs/plan.js';
+import { planInsert, toNewQuestion } from '../app/jobs/plan.js';
 import { computeStep, mergeModification } from '../app/jobs/transform.js';
 import { SqlJsApkg } from '../runtime/adapters/apkg.js';
 import { cell, type Cell } from './repos/setup.js';
@@ -20,6 +20,9 @@ const addCard = async (c: Cell, args: Record<string, unknown>): Promise<string> 
   );
 
 const step = (text: string, input: Record<string, unknown>) => ({ site: 'job', input, itemInput: {}, outputs: {}, agent: { complete: async () => text } }) as never;
+
+const insert = (c: Cell, card: Record<string, unknown>, prior: unknown[]) =>
+  ({ site: 'owner', jobId: 'j', stepKey: `j-insert-${prior.length}`, input: { deckName: 'd' }, itemInput: card, outputs: { insert: [...prior] }, repos: c.repos }) as never;
 
 describe('card writes', () => {
   it.each(['mcq', 'multi'])('MCP refuses a %s card with no choices', async (type) => {
@@ -48,14 +51,44 @@ describe('card writes', () => {
     expect(mergeModification(existing, { question_id: 1, type: '', prompt: '', answer: '', rubric: '' }).type).toBe('Legacy');
   });
 
-  it('a plan expansion with no choices fails, so the job skips it', async () => {
-    const answer = JSON.stringify({ type: 'MCQ', prompt: 'p', answer: 'a' });
-    await expect(expandStep(step(answer, { deckName: 'd' }))).rejects.toThrow('card has no choices');
+  it.each([
+    ['Multiple Choice', 'mcq'],
+    ['multi-select', 'multi'],
+    ['short_answer', 'short'],
+    ['Coding', 'code'],
+  ])('a generated %s card is stored as %s', async (spelled, type) => {
+    const c = cell();
+    await planInsert(insert(c, { type: spelled, prompt: 'p', answer: 'a', choices: ['a'] }, []));
+    expect(stored(c)).toEqual([[type, 'p']]);
   });
 
-  it('a transform preview omits an addition with no choices', async () => {
-    const answer = JSON.stringify({ additions: [{ type: 'mcq', prompt: 'bare', answer: 'a' }, { type: 'short', prompt: 'kept', answer: 'a' }] });
+  it('the plan insert drops what it cannot store, counts it and goes on', async () => {
+    const c = cell();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const outputs: unknown[] = [];
+    for (const card of [{ type: 'essay' }, { type: 'mcq' }, { type: 'short' }]) {
+      const out = await planInsert(insert(c, { ...card, prompt: card.type, answer: 'a' }, outputs));
+      outputs.push(out.value);
+      if (card.type === 'short') expect(out.progress).toEqual({ result: { status: 'completed', added_ids: [out.value], dropped: 2 } });
+    }
+    expect(stored(c)).toEqual([['short', 'short']]);
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
+
+  it('a transform leaves unstorable additions out of the preview and counts them', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const answer = JSON.stringify({
+      dropped: 9,
+      additions: [
+        { type: 'mcq', prompt: 'bare', answer: 'a' },
+        { type: 'essay', prompt: 'odd', answer: 'a' },
+        { type: 'Short Answer', prompt: 'kept', answer: 'a' },
+      ],
+    });
     const out = await computeStep(step(answer, { scope: 'deck', targetId: 1, prompt: 'x', cards: [], decks: [] }));
-    expect((out.value as { additions: { prompt: string }[] }).additions.map((a) => a.prompt)).toEqual(['kept']);
+    expect(out.value).toMatchObject({ dropped: 2, additions: [{ type: 'short', prompt: 'kept' }] });
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
   });
 });
