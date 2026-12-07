@@ -35,6 +35,7 @@ import { clerkWebhook } from './webhooks.js';
 import { serveInstant } from './routes/instant.js';
 import { noteResponse } from './abuseLog.js';
 import { observe, serveMetrics } from './routes/metrics.js';
+import { withSecurityHeaders } from './securityHeaders.js';
 import { servePublic } from './routes/openapi.js';
 import { serveMigrate } from './routes/migrate.js';
 import { serveMigrateDump } from './routes/migrateDump.js';
@@ -84,6 +85,14 @@ export default {
 };
 
 async function handle(request: Request, url: URL, env: Env): Promise<Response> {
+  let clerkHost: string | null = null;
+  const res = await answer(request, url, env, (c) => {
+    clerkHost = c.authUrls.clerkFrontendApiHost;
+  });
+  return withSecurityHeaders(res, clerkHost);
+}
+
+async function answer(request: Request, url: URL, env: Env, composed: (c: Composition) => void): Promise<Response> {
   // Liveness is independent of storage and configuration: a wedged process
   // should restart, a storage blip should not restart every node.
   if (url.pathname === '/healthz') return new Response('ok');
@@ -94,6 +103,7 @@ async function handle(request: Request, url: URL, env: Env): Promise<Response> {
     console.error(`compose failed: ${e instanceof Error ? e.message : e}`);
     return new Response('service misconfigured', { status: 500 });
   }
+  composed(c);
   // Readiness composes: a misconfigured worker must not take traffic.
   if (url.pathname === '/readyz') return new Response('ok');
   let cookie: CookieVerdict = { kind: 'none' };
