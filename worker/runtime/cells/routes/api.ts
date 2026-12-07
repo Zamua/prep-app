@@ -5,13 +5,15 @@ import { dispatch, INVALID_REQUEST, PARSE_ERROR } from '../../../app/api/mcp.js'
 import * as v1 from '../../../app/api/v1.js';
 import { workflowBadge } from '../../../app/badge/badge.js';
 import { deckMenus, overview } from '../../../app/dashboard/overview.js';
-import type { ApiResult } from '../../../app/http.js';
+import { Refused, type ApiResult } from '../../../app/http.js';
+import { parseEndpoint, parseSubscription } from '../../../app/notify/requests.js';
 import * as notify from '../../../app/notify/routes.js';
 import { snapshot } from '../../../app/offline/snapshot.js';
 import { syncBatch } from '../../../app/offline/sync.js';
 import { agentAvailable } from '../../../app/pageContext.js';
 import * as study from '../../../app/study/api.js';
 import { gradingPoll } from '../../../app/study/grading.js';
+import { parseAuthor, parseBegin, parseDraft, parseSnooze, parseSubmit, parseVersion } from '../../../app/study/requests.js';
 import { jsonInvalid, jsonDecodeFailure, RequestValidationError } from '../../../app/validation.js';
 import { isoUtc } from '../../../domain/time.js';
 import type { CellRequest, Handled, Route } from '../router.js';
@@ -28,13 +30,14 @@ async function jsonBody(req: CellRequest): Promise<unknown> {
   }
 }
 
-/** Turns a validation refusal into its 422 body. */
+/** Turns a parse refusal into its answer. */
 function handle(fn: (req: CellRequest) => Promise<ApiResult> | ApiResult): (req: CellRequest) => Promise<Handled> {
   return async (req) => {
     try {
       return (await fn(req)) as Handled;
     } catch (e) {
       if (e instanceof RequestValidationError) return { json: { detail: e.errors }, status: 422 };
+      if (e instanceof Refused) return e.result as Handled;
       throw e;
     }
   };
@@ -85,42 +88,42 @@ export const apiRoutes: readonly Route[] = [
     method: 'POST',
     pattern: '/api/study/decks/{name}/session',
     gate: 'user',
-    handler: handle(async (req) => study.begin(studyDeps(req), req.params['name']!, await jsonBody(req))),
+    handler: handle(async (req) => study.begin(studyDeps(req), req.params['name']!, parseBegin(await jsonBody(req)))),
   },
   { method: 'GET', pattern: '/api/study/decks/{name}/next', gate: 'user', handler: handle((req) => study.deckNext(studyDeps(req), req.params['name']!)) },
   {
     method: 'POST',
     pattern: '/api/study/decks/{name}/submit',
     gate: 'user',
-    handler: handle(async (req) => study.deckSubmit(studyDeps(req), req.params['name']!, await jsonBody(req))),
+    handler: handle(async (req) => study.deckSubmit(studyDeps(req), req.params['name']!, parseSubmit(await jsonBody(req)))),
   },
   { method: 'GET', pattern: '/api/study/sessions/{sid}/next', gate: 'user', handler: handle((req) => study.sessionNext(studyDeps(req), req.params['sid']!)) },
   {
     method: 'POST',
     pattern: '/api/study/sessions/{sid}/advance',
     gate: 'user',
-    handler: handle(async (req) => study.sessionAdvance(studyDeps(req), req.params['sid']!, await jsonBody(req))),
+    handler: handle(async (req) => study.sessionAdvance(studyDeps(req), req.params['sid']!, parseVersion(await jsonBody(req)))),
   },
   {
     method: 'POST',
     pattern: '/api/study/sessions/{sid}/submit',
     gate: 'user',
-    handler: handle(async (req) => study.sessionSubmit(studyDeps(req), req.params['sid']!, await jsonBody(req))),
+    handler: handle(async (req) => study.sessionSubmit(studyDeps(req), req.params['sid']!, parseSubmit(await jsonBody(req)))),
   },
   {
     method: 'POST',
     pattern: '/api/study/sessions/{sid}/draft',
     gate: 'user',
-    handler: handle(async (req) => study.sessionDraft(studyDeps(req), req.params['sid']!, await jsonBody(req))),
+    handler: handle(async (req) => study.sessionDraft(studyDeps(req), req.params['sid']!, parseDraft(await jsonBody(req)))),
   },
   { method: 'POST', pattern: '/api/study/sessions/{sid}/abandon', gate: 'user', handler: handle((req) => study.sessionAbandon(studyDeps(req), req.params['sid']!)) },
   {
     method: 'POST',
     pattern: '/api/study/sessions/{sid}/snooze',
     gate: 'user',
-    handler: handle(async (req) => study.sessionSnooze(studyDeps(req), req.params['sid']!, await jsonBody(req))),
+    handler: handle(async (req) => study.sessionSnooze(studyDeps(req), req.params['sid']!, parseSnooze(await jsonBody(req)))),
   },
-  { method: 'POST', pattern: '/api/study/cards', gate: 'user', handler: handle(async (req) => study.authorCard(studyDeps(req), await jsonBody(req))) },
+  { method: 'POST', pattern: '/api/study/cards', gate: 'user', handler: handle(async (req) => study.authorCard(studyDeps(req), parseAuthor(await jsonBody(req)))) },
   {
     method: 'GET',
     pattern: '/api/study/grading/{wid}',
@@ -130,8 +133,8 @@ export const apiRoutes: readonly Route[] = [
 
   // ---- notify --------------------------------------------------------------
   { method: 'POST', pattern: '/notify/prefs', gate: 'signedIn', handler: handle(async (req) => notify.savePrefs(notifyDeps(req), await jsonBody(req))) },
-  { method: 'POST', pattern: '/notify/subscribe', gate: 'signedIn', handler: handle(async (req) => notify.subscribe(notifyDeps(req), await jsonBody(req))) },
-  { method: 'POST', pattern: '/notify/unsubscribe', gate: 'signedIn', handler: handle(async (req) => notify.unsubscribe(notifyDeps(req), await jsonBody(req))) },
+  { method: 'POST', pattern: '/notify/subscribe', gate: 'signedIn', handler: handle(async (req) => notify.subscribe(notifyDeps(req), parseSubscription(await jsonBody(req)))) },
+  { method: 'POST', pattern: '/notify/unsubscribe', gate: 'signedIn', handler: handle(async (req) => notify.unsubscribe(notifyDeps(req), parseEndpoint(await jsonBody(req)))) },
   { method: 'POST', pattern: '/notify/test', gate: 'signedIn', handler: handle((req) => notify.sendTest(notifyDeps(req))) },
 
   // ---- the public REST surface ---------------------------------------------
