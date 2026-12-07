@@ -109,14 +109,15 @@
   <p class="eyebrow">prep</p>
   <h1 class="display"><em>Remember</em> anything.</h1>
   <p class="lede">
-    A flashcard app that does the scheduling for you. Describe what
-    you want to learn — get a deck back. Study a handful of cards a
-    day; the hard ones return when you'd forget them.
+    A flashcard app that does the scheduling for you. Build a deck by
+    hand, or bring your own AI API key and have it write the cards.
+    Study a handful of cards a day; the hard ones return when you'd
+    forget them.
   </p>
   {% if sign_in_url %}
     <p class="landing-cta-row">
-      <a class="btn btn-primary landing-cta" href="{{ sign_in_url }}">Start a deck, it's free</a>
-      <span class="landing-cta-aside">Free to start. No card required.</span>
+      <a class="btn btn-primary landing-cta" href="{{ sign_in_url }}">Start a deck</a>
+      <span class="landing-cta-aside">The app is free. AI generation uses your own API key.</span>
     </p>
   {% endif %}
 </section>
