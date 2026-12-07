@@ -4,7 +4,7 @@
 // proposed to change, not just the plan the model returned.
 import { OPTIONAL_FIELDS, pickOptional } from '../../domain/cards.js';
 import { requireFundedWorkflow } from '../agent/funding.js';
-import { AppError, badRequest, notFound } from '../errors.js';
+import { AppError, badRequest, notFound, type Problem } from '../errors.js';
 import { json } from '../http.js';
 import { agentAvailable } from '../pageContext.js';
 import { page, redirect, type PageRequest, type PageResult } from '../pageResult.js';
@@ -194,7 +194,7 @@ async function signalled(repos: UserRepos, wid: string, parsed: { scope: string;
     const status = await deps.runner.signal(wid, { name });
     progress = status === null ? gone() : flatten(status);
   } catch (e) {
-    throw new AppError(500, `signal failed: ${message(e)}`);
+    throw new AppError('internal', `signal failed: ${message(e)}`);
   }
   return fragmentOf(repos, wid, parsed, progress);
 }
@@ -218,7 +218,7 @@ export async function deckTransform(repos: UserRepos, req: PageRequest, deps: Tr
   // The deck is materialised first: a transform names a deck that may not
   // have rows yet.
   const deckId = repos.decks.getOrCreate(name);
-  if (!agentAvailable(repos, deps.freeTierConfigured)) throw new AppError(403, NO_FUNDING);
+  if (!agentAvailable(repos, deps.freeTierConfigured)) throw new AppError('forbidden', NO_FUNDING);
   try {
     requireFundedWorkflow(repos, deps.freeTierConfigured);
     const { workflowId } = await deps.runner.start('Transform', {
@@ -231,11 +231,11 @@ export async function deckTransform(repos: UserRepos, req: PageRequest, deps: Tr
     });
     return redirect(`/transform/${workflowId}`);
   } catch (e) {
-    throw new AppError(500, `failed to start transform: ${message(e)}`);
+    throw new AppError('internal', `failed to start transform: ${message(e)}`);
   }
 }
 
-function reorganizePage(repos: UserRepos, opts: { prompt?: string; error?: string | null; status?: number } = {}): PageResult {
+function reorganizePage(repos: UserRepos, opts: { prompt?: string; error?: string | null; problem?: Problem } = {}): PageResult {
   const summaries = [...repos.decks.listSummaries()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const decks = summaries.map((d) => ({
     name: d.name,
@@ -243,7 +243,7 @@ function reorganizePage(repos: UserRepos, opts: { prompt?: string; error?: strin
     total: d.total,
     topic: (d.deck_type === 'trivia' ? repos.decks.getContextPrompt(d.name) : null) ?? '',
   }));
-  return page('reorganize.html', { decks, form: { prompt: opts.prompt ?? '' }, error: opts.error ?? null }, opts.status);
+  return page('reorganize.html', { decks, form: { prompt: opts.prompt ?? '' }, error: opts.error ?? null }, opts.problem);
 }
 
 export function reorganizeForm(repos: UserRepos): PageResult {
@@ -255,7 +255,7 @@ export async function reorganizeSubmit(repos: UserRepos, req: PageRequest, deps:
   if (!prompt) throw badRequest('empty prompt');
   // Unlike the deck and card starts, an unfunded reorganize re-renders its
   // own form with the refusal rather than throwing the error page.
-  if (!agentAvailable(repos, deps.freeTierConfigured)) return reorganizePage(repos, { prompt, error: NO_FUNDING, status: 403 });
+  if (!agentAvailable(repos, deps.freeTierConfigured)) return reorganizePage(repos, { prompt, error: NO_FUNDING, problem: 'forbidden' });
   try {
     requireFundedWorkflow(repos, deps.freeTierConfigured);
     const { workflowId } = await deps.runner.start('Transform', {
@@ -270,7 +270,7 @@ export async function reorganizeSubmit(repos: UserRepos, req: PageRequest, deps:
     });
     return redirect(`/transform/${workflowId}`);
   } catch (e) {
-    throw new AppError(500, `failed to start reorganize: ${message(e)}`);
+    throw new AppError('internal', `failed to start reorganize: ${message(e)}`);
   }
 }
 

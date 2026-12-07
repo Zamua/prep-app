@@ -3,6 +3,7 @@
 import type { NotificationSource } from '../entities.js';
 import { DEFAULT_NOTIFICATION_PREFS } from '../entities.js';
 import { detail, json, type ApiResult } from '../http.js';
+import { page, type ViewResult } from '../pageResult.js';
 import type { UserRepos, WebPush } from '../ports.js';
 import { PrefsInvalid, validatePrefs } from './prefs.js';
 import type { Subscription } from './requests.js';
@@ -17,21 +18,18 @@ export interface NotifyDeps {
 export const LOG_LIMIT = 50;
 
 /** Opening the page IS the "I saw these" gesture. */
-export function notificationLog(deps: NotifyDeps): ApiResult {
+export function notificationLog(deps: NotifyDeps): ViewResult {
   const entries = deps.repos.notify.listRecent(LOG_LIMIT);
   deps.repos.notify.markAllSeen();
-  return { page: 'notify/log.html', context: { entries } };
+  return page('notify/log.html', { entries });
 }
 
-export function notifySettings(deps: NotifyDeps): ApiResult {
-  return {
-    page: 'notify_settings.html',
-    context: {
-      prefs: deps.repos.prefs.getNotificationPrefs(),
-      devices: deps.repos.pushSubs.count(),
-      vapid_key: deps.vapidPublicKey,
-    },
-  };
+export function notifySettings(deps: NotifyDeps): ViewResult {
+  return page('notify_settings.html', {
+    prefs: deps.repos.prefs.getNotificationPrefs(),
+    devices: deps.repos.pushSubs.count(),
+    vapid_key: deps.vapidPublicKey,
+  });
 }
 
 /** Merge over the stored prefs so the scheduler-only fields survive. */

@@ -1,7 +1,8 @@
-// What a page use case is given, and the one result shape `app/http.ts`
-// does not carry: a redirect. Neither names Request or Response - the
-// cell's route table parses the one and builds the other.
-import type { ApiResult } from './http.js';
+// What a page use case is given and what it answers with. Neither names
+// Request, Response or a status - the cell's route table parses the one and
+// builds the other.
+import type { Problem } from './errors.js';
+import type { BytesResult, JsonResult, TextResult } from './http.js';
 
 /** One `multipart/form-data` file part, already read. The three importers
  * are the only routes that take a body a form cannot express. */
@@ -30,22 +31,37 @@ export interface PageRequest {
   upload?: Upload | null;
 }
 
+/** The one header a use case writes itself: the OpenRouter sign-in binding. */
+type CookieHeader = { 'set-cookie': string };
+
+export interface ViewResult {
+  page: string;
+  context: Record<string, unknown>;
+  /** Set when the view is reporting a refusal. */
+  problem?: Problem;
+  headers?: CookieHeader;
+}
+
 export interface RedirectResult {
   redirect: string;
   /** Land on the Referer instead when it is same-origin. */
   back?: true;
-  status?: number;
-  headers?: Record<string, string>;
+  headers?: CookieHeader;
 }
 
-export type PageResult = ApiResult | RedirectResult;
+/** Done, with nothing to show. */
+export interface DoneResult {
+  empty: true;
+}
+
+export type PageResult = ViewResult | RedirectResult | DoneResult | JsonResult | TextResult | BytesResult;
 
 export const HTML = 'text/html; charset=utf-8';
 
-export const page = (name: string, context: Record<string, unknown>, status?: number): PageResult => ({ page: name, context, status });
-export const redirect = (to: string): PageResult => ({ redirect: to, status: 303 });
-export const redirectBack = (to: string): PageResult => ({ redirect: to, back: true, status: 303 });
-export const empty = (status = 204): PageResult => ({ empty: true, status });
+export const page = (name: string, context: Record<string, unknown>, problem?: Problem): ViewResult => ({ page: name, context, problem });
+export const redirect = (to: string): RedirectResult => ({ redirect: to });
+export const redirectBack = (to: string): RedirectResult => ({ redirect: to, back: true });
+export const empty = (): DoneResult => ({ empty: true });
 
 /** A `{name:int}` path parameter. Missing means the handler is mounted on a
  * route that does not declare it, a wiring bug rather than a bad request. */

@@ -1,13 +1,23 @@
 // The translation layer every HTML route table shares: one request parsed
 // into the shape a page use case takes, and its answer turned back into the
 // router's `Handled`. No route logic lives here and no use case is named.
-import { AppError } from '../../../app/errors.js';
+import { AppError, type Problem } from '../../../app/errors.js';
 import type { PageRequest, PageResult, Upload } from '../../../app/pageResult.js';
 import type { UserRepos } from '../../../app/ports.js';
 import { parseMultipart } from '../../../domain/multipart.js';
 import { isoUtc } from '../../../domain/time.js';
 import { errorContext } from '../../errors.js';
 import { HTML, type CellPorts, type CellRequest, type Gate, type Handled, type Route } from '../router.js';
+
+const STATUS: Record<Problem, number> = {
+  invalid: 400,
+  forbidden: 403,
+  missing: 404,
+  too_large: 413,
+  internal: 500,
+  upstream_failed: 502,
+  unavailable: 503,
+};
 
 /** A urlencoded body, parsed once. Any other content type posts no fields,
  * so a handler reading a form never has to check the content type. */
@@ -111,7 +121,7 @@ export function uploadRoute(method: string, pattern: string, gate: Gate, templat
     async handler(req: CellRequest): Promise<Handled> {
       const contentType = req.request.headers.get('content-type') ?? '';
       const body = await readCapped(req.request, max);
-      if (body === null) return { page: template, context: { outcome: null, error: tooLarge }, status: 413 };
+      if (body === null) return { page: template, context: { outcome: null, error: tooLarge }, status: STATUS.too_large };
       const parsed = contentType.startsWith('multipart/form-data')
         ? multipartOf(body, contentType)
         : { form: new URLSearchParams(contentType.startsWith('application/x-www-form-urlencoded') ? new TextDecoder().decode(body) : ''), upload: null };
@@ -142,19 +152,20 @@ function backTo(req: CellRequest, fallback: string): string {
 
 function handled(result: PageResult, req: CellRequest): Handled {
   if ('redirect' in result) {
-    return { redirect: result.back ? backTo(req, result.redirect) : result.redirect, status: result.status ?? 303, headers: result.headers };
+    return { redirect: result.back ? backTo(req, result.redirect) : result.redirect, status: 303, headers: result.headers };
   }
-  if ('page' in result) return { page: result.page, context: result.context, status: result.status, headers: result.headers };
+  if ('page' in result) return { page: result.page, context: result.context, status: result.problem && STATUS[result.problem], headers: result.headers };
   if ('json' in result) return { json: result.json, status: result.status, headers: result.headers };
   if ('text' in result) return { text: result.text, status: result.status, headers: { 'content-type': HTML, ...result.headers } };
   if ('bytes' in result) return { bytes: result.bytes, status: result.status, headers: result.headers };
-  return { empty: true, status: result.status, headers: result.headers };
+  return { empty: true };
 }
 
 /** The error page carries the caller's own context, so the masthead still
  * shows who is signed in. */
 function errorPageOf(e: AppError, req: CellRequest): Handled {
-  return { page: 'error.html', context: errorContext(e.status, req.url.pathname, e.detail), status: e.status };
+  const status = STATUS[e.problem];
+  return { page: 'error.html', context: errorContext(status, req.url.pathname, e.detail), status };
 }
 
 export interface Ctx {

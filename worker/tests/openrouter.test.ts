@@ -102,7 +102,7 @@ describe('the connect flow', () => {
   });
 
   function cookieOf(result: PageResult): string {
-    const value = (result.headers ?? {})['set-cookie'] ?? '';
+    const value = ('headers' in result ? result.headers : undefined)?.['set-cookie'] ?? '';
     return value.slice(value.indexOf('=') + 1, value.indexOf(';'));
   }
 
@@ -111,14 +111,14 @@ describe('the connect flow', () => {
     expect('redirect' in started && started.redirect).toContain('code_challenge=the-challenge');
     expect('redirect' in started && started.redirect).toContain('code_challenge_method=S256');
     expect(cookieOf(started)).toBe(`the-verifier.${encodeURIComponent(SUBJECT)}`);
-    expect((started.headers ?? {})['set-cookie']).toContain('HttpOnly');
+    expect('headers' in started && started.headers?.['set-cookie']).toContain('HttpOnly');
   });
 
   it('stores the minted key and makes it the active provider', async () => {
     const c = cell();
     const started = await openrouterStart(SUBJECT, deps);
     const done = await openrouterCallback(SUBJECT, c.repos, request({ [PKCE_COOKIE]: cookieOf(started) }), deps);
-    expect('page' in done && done.status).toBeUndefined();
+    expect('page' in done && done.problem).toBeUndefined();
     expect(c.repos.byok.metadata('openrouter-api')).not.toBeNull();
     expect(c.repos.prefs.getActiveByokProvider()).toBe('openrouter-api');
   });
@@ -129,14 +129,14 @@ describe('the connect flow', () => {
     const c = cell();
     const started = await openrouterStart('attacker@example.test', deps);
     const done = await openrouterCallback(SUBJECT, c.repos, request({ [PKCE_COOKIE]: cookieOf(started) }), deps);
-    expect('page' in done && done.status).toBe(400);
+    expect('page' in done && done.problem).toBe('invalid');
     expect(c.repos.byok.metadata('openrouter-api')).toBeNull();
   });
 
   it('refuses a cookie that names no account at all', async () => {
     const c = cell();
     const done = await openrouterCallback(SUBJECT, c.repos, request({ [PKCE_COOKIE]: 'bare-verifier' }), deps);
-    expect('page' in done && done.status).toBe(400);
+    expect('page' in done && done.problem).toBe('invalid');
     expect(c.repos.byok.metadata('openrouter-api')).toBeNull();
   });
 });

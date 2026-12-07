@@ -18,7 +18,7 @@ import {
   MAX_ZIP_TOTAL_BYTES,
 } from './importLimits.js';
 import type { Question } from '../entities.js';
-import { AppError, badRequest, notFound } from '../errors.js';
+import { AppError, badRequest, notFound, type Problem } from '../errors.js';
 import { requireFundedWorkflow } from '../agent/funding.js';
 import { planStartInput, triviaStartInput } from '../jobs/startInput.js';
 import { agentAvailable } from '../pageContext.js';
@@ -69,8 +69,8 @@ export async function deckNewSrsCreate(repos: UserRepos, req: PageRequest, deps:
   const name = (req.form.get('name') ?? '').trim();
   const contextPrompt = (req.form.get('context_prompt') ?? '').trim();
   const action = (req.form.get('action') ?? '').trim() || 'empty';
-  const rerender = (error: string, status = 400): PageResult =>
-    page('deck_new_srs.html', { name_value: name, context_value: contextPrompt, error }, status);
+  const rerender = (error: string): PageResult =>
+    page('deck_new_srs.html', { name_value: name, context_value: contextPrompt, error }, 'invalid');
 
   let display: string;
   try {
@@ -102,7 +102,7 @@ export async function deckNewSrsCreate(repos: UserRepos, req: PageRequest, deps:
     return redirect(`/plan/${workflowId}`);
   } catch (e) {
     // The deck row landed; only the workflow start failed, and the deck stays.
-    throw new AppError(500, `deck created but failed to start plan workflow: ${message(e)}`);
+    throw new AppError('internal', `deck created but failed to start plan workflow: ${message(e)}`);
   }
 }
 
@@ -110,9 +110,9 @@ export async function deckNewTriviaCreate(repos: UserRepos, req: PageRequest, de
   const name = (req.form.get('name') ?? '').trim();
   const topic = (req.form.get('topic') ?? '').trim();
   const rawInterval = (req.form.get('notification_interval_minutes') ?? '').trim() || String(DEFAULT_TRIVIA_INTERVAL_MINUTES);
-  const rerender = (error: string, status = 400): PageResult => {
+  const rerender = (error: string): PageResult => {
     const parsed = asInt(rawInterval);
-    return page('deck_new_trivia.html', { name_value: name, topic_value: topic, interval_value: parsed ?? DEFAULT_TRIVIA_INTERVAL_MINUTES, error }, status);
+    return page('deck_new_trivia.html', { name_value: name, topic_value: topic, interval_value: parsed ?? DEFAULT_TRIVIA_INTERVAL_MINUTES, error }, 'invalid');
   };
 
   let display: string;
@@ -152,7 +152,7 @@ export async function deckNewTriviaCreate(repos: UserRepos, req: PageRequest, de
     });
     return redirect(`/trivia/gen/${workflowId}`);
   } catch (e) {
-    throw new AppError(500, `deck created but failed to start trivia workflow: ${message(e)}`);
+    throw new AppError('internal', `deck created but failed to start trivia workflow: ${message(e)}`);
   }
 }
 
@@ -203,7 +203,7 @@ export function deckUpdateTopic(repos: UserRepos, req: PageRequest): PageResult 
   }
   repos.decks.updateContextPrompt(name, cleaned);
   // The popover closes itself; there is nothing to swap.
-  if (req.htmx) return empty(204);
+  if (req.htmx) return empty();
   return redirect(`/deck/${name}`);
 }
 
@@ -233,7 +233,7 @@ export function deckExportHub(repos: UserRepos, req: PageRequest): PageResult {
 
 /** The hub again, carrying the one refusal it can produce. */
 function exportRefusal(repos: UserRepos, name: string, id: number): PageResult {
-  return page('deck_export.html', { deck_name: name, deck_type: repos.decks.getType(id) ?? 'srs', error: EXPORT_TOO_LARGE }, 413);
+  return page('deck_export.html', { deck_name: name, deck_type: repos.decks.getType(id) ?? 'srs', error: EXPORT_TOO_LARGE }, 'too_large');
 }
 
 const download = (bytes: Uint8Array, contentType: string, filename: string): PageResult => ({
@@ -263,7 +263,7 @@ export async function deckExportApkg(repos: UserRepos, req: PageRequest, deps: {
 // ---- the three importers ---------------------------------------------------
 
 /** Every importer page takes the same three keys and nothing else. */
-const importPage = (template: string, outcome: unknown, error: string | null, status?: number): PageResult => page(template, { outcome, error }, status);
+const importPage = (template: string, outcome: unknown, error: string | null, problem?: Problem): PageResult => page(template, { outcome, error }, problem);
 
 /** The deck name a form posted, or the page re-rendered with why it is not
  * usable: an importer never leaves the user on an error page. */
@@ -271,7 +271,7 @@ function importDeckName(template: string, raw: string): { name: string } | { ref
   try {
     return { name: validateDeckName(raw) };
   } catch (e) {
-    if (e instanceof AppError) return { refusal: importPage(template, null, e.detail, 400) };
+    if (e instanceof AppError) return { refusal: importPage(template, null, e.detail, 'invalid') };
     throw e;
   }
 }
@@ -282,7 +282,7 @@ export function deckImportCsvForm(): PageResult {
 
 export function deckImportCsvSubmit(repos: UserRepos, req: PageRequest): PageResult {
   const template = 'deck_import_csv.html';
-  if (!req.upload) return importPage(template, null, 'Pick a CSV file to upload.', 400);
+  if (!req.upload) return importPage(template, null, 'Pick a CSV file to upload.', 'invalid');
   const named = importDeckName(template, (req.form.get('name') ?? '').trim());
   if ('refusal' in named) return named.refusal;
   // Undecodable bytes become replacement characters rather than a refusal:
@@ -297,7 +297,7 @@ export function deckImportPrepdeckForm(): PageResult {
 
 export function deckImportPrepdeckSubmit(repos: UserRepos, req: PageRequest, deps: { zip: ZipCodec }): PageResult {
   const template = 'deck_import_prepdeck.html';
-  if (!req.upload) return importPage(template, null, 'Pick a .prepdeck file to upload.', 400);
+  if (!req.upload) return importPage(template, null, 'Pick a .prepdeck file to upload.', 'invalid');
   const named = importDeckName(template, (req.form.get('name') ?? '').trim());
   if ('refusal' in named) return named.refusal;
   try {
@@ -309,7 +309,7 @@ export function deckImportPrepdeckSubmit(repos: UserRepos, req: PageRequest, dep
     });
     return importPage(template, outcome, null);
   } catch (e) {
-    if (e instanceof ZipEntryTooLarge) return importPage(template, null, ARCHIVE_TOO_LARGE, 400);
+    if (e instanceof ZipEntryTooLarge) return importPage(template, null, ARCHIVE_TOO_LARGE, 'invalid');
     throw e;
   }
 }
@@ -320,15 +320,15 @@ export function deckImportAnkiForm(): PageResult {
 
 export async function deckImportAnkiSubmit(repos: UserRepos, req: PageRequest, deps: { apkg: ApkgReader }): Promise<PageResult> {
   const template = 'deck_import_anki.html';
-  if (!req.upload) return importPage(template, null, 'Pick an .apkg file to upload.', 400);
+  if (!req.upload) return importPage(template, null, 'Pick an .apkg file to upload.', 'invalid');
   const named = importDeckName(template, (req.form.get('name') ?? '').trim());
   if ('refusal' in named) return named.refusal;
   let notes;
   try {
     notes = await deps.apkg.notes(req.upload.bytes, { maxEntryBytes: MAX_ZIP_ENTRY_BYTES, maxTotalBytes: MAX_ZIP_TOTAL_BYTES });
   } catch (e) {
-    if (e instanceof ZipEntryTooLarge) return importPage(template, null, ARCHIVE_TOO_LARGE, 400);
-    if (e instanceof NotAnApkg) return importPage(template, null, e.message, 400);
+    if (e instanceof ZipEntryTooLarge) return importPage(template, null, ARCHIVE_TOO_LARGE, 'invalid');
+    if (e instanceof NotAnApkg) return importPage(template, null, e.message, 'invalid');
     throw e;
   }
   return importPage(template, ankiNotesToDeck(repos, named.name, notes, { noteCap: MAX_IMPORT_ROWS }), null);
@@ -381,7 +381,7 @@ export async function deckSplitSubmit(repos: UserRepos, req: PageRequest): Promi
     await splitDeck(repos, { sourceDeckId: id, newDeckName: newName, questionIds: selected, newTopicPrompt: newTopic || null });
   } catch (e) {
     if (e instanceof SplitRejected) {
-      return page('deck_split.html', splitContext(repos, name, id, { new_name: newName, new_topic: newTopic, selected_ids: selected }, e.message), 400);
+      return page('deck_split.html', splitContext(repos, name, id, { new_name: newName, new_topic: newTopic, selected_ids: selected }, e.message), 'invalid');
     }
     throw e;
   }
@@ -433,7 +433,7 @@ export function questionNewSubmit(repos: UserRepos, req: PageRequest): PageResul
   const name = req.params['name']!;
   const id = deckId(repos, name);
   const { question, raw, error } = parseQuestionForm(req.form);
-  if (error !== null || question === null) return page('question_new.html', { deck_name: name, form: raw, error }, 400);
+  if (error !== null || question === null) return page('question_new.html', { deck_name: name, form: raw, error }, 'invalid');
   addQuestion(repos, id, question);
   return redirect(`/deck/${name}`);
 }
@@ -455,7 +455,7 @@ export function questionEditSubmit(repos: UserRepos, req: PageRequest): PageResu
   const qid = idParam(req, 'qid');
   const { q, deckName } = questionAndDeck(repos, qid);
   const { question, raw, error } = parseQuestionForm(req.form);
-  if (error !== null || question === null) return page('question_edit.html', { deck_name: deckName, q, form: raw, error }, 400);
+  if (error !== null || question === null) return page('question_edit.html', { deck_name: deckName, q, form: raw, error }, 'invalid');
   repos.questions.update(qid, question);
   return redirect(`/deck/${deckName}`);
 }
@@ -466,7 +466,7 @@ function setSuspended(repos: UserRepos, req: PageRequest, suspended: boolean): P
   if (q === null) throw notFound(QUESTION_NOT_FOUND);
   repos.questions.setSuspended(qid, suspended);
   // The htmx caller toggles the row's class itself; nothing to swap.
-  if (req.htmx) return empty(204);
+  if (req.htmx) return empty();
   return redirect(`/deck/${repos.decks.findName(q.deck_id) ?? ''}`);
 }
 
@@ -479,7 +479,7 @@ export async function questionImprove(repos: UserRepos, req: PageRequest, deps: 
   if (q === null) throw notFound(QUESTION_NOT_FOUND);
   const prompt = (req.form.get('prompt') ?? '').trim();
   if (!prompt) throw badRequest('empty prompt');
-  if (!agentAvailable(repos, deps.freeTierConfigured)) throw new AppError(403, NO_FUNDING);
+  if (!agentAvailable(repos, deps.freeTierConfigured)) throw new AppError('forbidden', NO_FUNDING);
   const deckName = repos.decks.findName(q.deck_id);
   try {
     requireFundedWorkflow(repos, deps.freeTierConfigured);
@@ -500,7 +500,7 @@ export async function questionImprove(repos: UserRepos, req: PageRequest, deps: 
     });
     return redirect(`/transform/${workflowId}`);
   } catch (e) {
-    throw new AppError(500, `failed to start transform: ${message(e)}`);
+    throw new AppError('internal', `failed to start transform: ${message(e)}`);
   }
 }
 

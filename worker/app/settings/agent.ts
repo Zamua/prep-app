@@ -2,7 +2,7 @@
 // OpenRouter PKCE hand-off. One render helper feeds every route so a new
 // context field surfaces on all of them at once.
 import type { CredentialMetadata } from '../entities.js';
-import { notFound } from '../errors.js';
+import { notFound, type Problem } from '../errors.js';
 import { page, type PageRequest, type PageResult } from '../pageResult.js';
 import type { Cipher, UserRepos } from '../ports.js';
 import { PROVIDERS, providerInfo, RETIRED_PROVIDER, type ProviderInfo } from './providers.js';
@@ -66,7 +66,7 @@ export interface AgentRender {
   flash?: string | null;
   byok_error?: string | null;
   byok_flash?: string | null;
-  status?: number;
+  problem?: Problem;
 }
 
 export function renderAgentSettings(repos: UserRepos, freeTierConfigured: boolean, opts: AgentRender = {}): PageResult {
@@ -81,7 +81,7 @@ export function renderAgentSettings(repos: UserRepos, freeTierConfigured: boolea
       byok_flash: opts.byok_flash ?? null,
       free_tier_configured: freeTierConfigured,
     },
-    opts.status,
+    opts.problem,
   );
 }
 
@@ -93,7 +93,7 @@ export function renderAgentSettings(repos: UserRepos, freeTierConfigured: boolea
  * collapsed on a multi-user deploy.
  */
 export function subscriptionRefusal(repos: UserRepos, freeTierConfigured: boolean): PageResult {
-  return renderAgentSettings(repos, freeTierConfigured, { byok_error: SUBSCRIPTION_RETIRED, status: 403 });
+  return renderAgentSettings(repos, freeTierConfigured, { byok_error: SUBSCRIPTION_RETIRED, problem: 'forbidden' });
 }
 
 /** The slug names a provider we still offer, or a stored retired row.
@@ -112,19 +112,19 @@ export async function byokConnect(
 ): Promise<PageResult> {
   const info = parseProvider(req.params['provider'] ?? '', repos);
   const render = (o: AgentRender) => renderAgentSettings(repos, deps.freeTierConfigured, o);
-  if (info.provider === RETIRED_PROVIDER) return render({ byok_error: SUBSCRIPTION_RETIRED, status: 400 });
+  if (info.provider === RETIRED_PROVIDER) return render({ byok_error: SUBSCRIPTION_RETIRED, problem: 'invalid' });
 
   const secret = (req.form.get('api_key') ?? '').trim();
-  if (!secret) return render({ byok_error: 'API key is required.', status: 400 });
+  if (!secret) return render({ byok_error: 'API key is required.', problem: 'invalid' });
   if (!info.key_prefixes.some((p) => secret.startsWith(p))) {
     return render({
       byok_error:
         `That doesn't look like a ${info.label} key — expected one starting with '${info.key_prefixes[0]}'. ` +
         `Generate one at ${info.console_url} and paste the output here.`,
-      status: 400,
+      problem: 'invalid',
     });
   }
-  if (!deps.cipher) return render({ byok_error: MASTER_KEY_MISSING, status: 503 });
+  if (!deps.cipher) return render({ byok_error: MASTER_KEY_MISSING, problem: 'unavailable' });
   repos.byok.store(info.provider, await deps.cipher.encrypt(secret), maskSecret(secret));
   return render({ byok_flash: `Your ${info.label} key is saved. AI features now use your account.` });
 }
@@ -139,10 +139,10 @@ export function byokDisconnect(repos: UserRepos, req: PageRequest, freeTierConfi
 export function byokUse(repos: UserRepos, req: PageRequest, freeTierConfigured: boolean): PageResult {
   const info = parseProvider(req.params['provider'] ?? '', repos);
   if (info.provider === RETIRED_PROVIDER) {
-    return renderAgentSettings(repos, freeTierConfigured, { byok_error: SUBSCRIPTION_RETIRED, status: 400 });
+    return renderAgentSettings(repos, freeTierConfigured, { byok_error: SUBSCRIPTION_RETIRED, problem: 'invalid' });
   }
   if (repos.byok.metadata(info.provider) === null) {
-    return renderAgentSettings(repos, freeTierConfigured, { byok_error: `Add a ${info.label} key before making it active.`, status: 400 });
+    return renderAgentSettings(repos, freeTierConfigured, { byok_error: `Add a ${info.label} key before making it active.`, problem: 'invalid' });
   }
   repos.prefs.setActiveByokProvider(info.provider);
   return renderAgentSettings(repos, freeTierConfigured, { byok_flash: `${info.label} is now your active provider.` });
