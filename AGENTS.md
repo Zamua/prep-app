@@ -85,7 +85,7 @@ worker/
 │   ├── anonCookie.ts merge.ts limits.ts trivia.ts pat.ts time.ts …
 │   └── index.ts
 ├── app/                   use cases and PORTS. Policy, not plumbing
-│   ├── ports.ts           every port in one file
+│   ├── ports.ts           barrel over ports/, one file of ports per context
 │   ├── pageContext.ts     what a page needs, built by the use case
 │   ├── viewmodels/        DTOs derived per template
 │   ├── auth/              resolve.ts (precedence), mergeSaga.ts, reaper.ts
