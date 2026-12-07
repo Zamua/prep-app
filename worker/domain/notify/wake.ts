@@ -22,9 +22,12 @@ export const RESUME_IDLE_MS = 5 * MINUTE_MS;
 export const TERMINAL_PRUNE_MS = 24 * HOUR_MS;
 export const DEFAULT_TZ = 'America/New_York';
 
+export const NOTIFY_MODES = ['off', 'digest', 'when-ready'] as const;
+export type NotifyMode = (typeof NOTIFY_MODES)[number];
+
 /** The scheduler-visible half of `NotificationPrefs`, structurally. */
 export interface WakePrefs {
-  mode: string;
+  mode: NotifyMode;
   digest_hour: number;
   tz: string;
   threshold: number;

@@ -1,6 +1,7 @@
 // The offline snapshot reads and the per-item sync writes. Each write is
 // one item's effect in one transaction:
 // the domain write and its ledger row commit together or not at all.
+import type { ReviewSyncStatus } from '../../../app/entities.js';
 import { pickOptional } from '../../../domain/cards.js';
 import type { CardRepo, Clock, DeckRepo, OfflineRepo } from '../../../app/ports.js';
 import { DeckNameTaken, SyncItemRejected } from '../../../app/ports.js';
@@ -146,13 +147,13 @@ export class SqlOfflineRepo implements OfflineRepo {
     });
   }
 
-  applyReview(clientId: string, questionId: number, verdict: ReviewResult, userAnswer: string, reviewedAt: Date, notes: string): string {
+  applyReview(clientId: string, questionId: number, verdict: ReviewResult, userAnswer: string, reviewedAt: Date, notes: string): ReviewSyncStatus {
     return this.storage.transactionSync(() => {
       const card = this.cards.srsState(questionId);
       if (!card) throw new SyncItemRejected('unknown question_id');
       const lastReview = card.last_review ? parseIso(card.last_review) : null;
       const reviewedIso = isoUtc(reviewedAt);
-      let status: string;
+      let status: ReviewSyncStatus;
       if (lastReview !== null && reviewedAt.getTime() <= lastReview.getTime()) {
         status = 'logged_no_reschedule';
         this.db.run(

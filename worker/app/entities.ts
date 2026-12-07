@@ -3,6 +3,7 @@
 // column.
 
 import { asQuestionType, CARD_FIELDS, QUESTION_TYPES, type OptionalField, type QuestionType } from '../domain/cards.js';
+import type { NotifyMode } from '../domain/notify/wake.js';
 import type { Session, SessionState, SessionStatus } from '../domain/study/session.js';
 
 export type { SessionState, SessionStatus };
@@ -186,7 +187,7 @@ export interface TriviaSession {
   deck_id: number;
   started_at: string;
   last_active: string;
-  status: string;
+  status: SessionStatus;
   queue: number[];
   done: DoneItem[];
 }
@@ -208,12 +209,15 @@ export interface TriviaDeckStats {
   mastered: number;
 }
 
+export type NotificationSource = 'manual' | 'srs-digest' | 'srs-when-ready' | 'trivia' | 'workflow';
+
 export interface NotificationLogEntry {
   id: number;
   sent_at: string;
   title: string;
   body: string;
   url: string;
+  /** As stored: `NotificationSource` is what a write may name. */
   source: string;
   seen_at: string | null;
 }
@@ -276,10 +280,12 @@ export interface SnapshotCard {
   next_due: string;
 }
 
-export type SyncOutcome = { kind: string; status: string; question_id: number | null };
+export type ReviewSyncStatus = 'applied' | 'logged_no_reschedule';
+export type SyncStatus = 'created' | ReviewSyncStatus;
+export type SyncOutcome = { kind: 'card' | 'review'; status: SyncStatus; question_id: number | null };
 
 export interface NotificationPrefs {
-  mode: string;
+  mode: NotifyMode;
   digest_hour: number;
   tz: string;
   threshold: number;
@@ -341,7 +347,7 @@ export interface MergeAudit {
   target_user_id: string;
   started_at: string;
   completed_at: string | null;
-  status: string;
+  status: 'started' | 'completed';
   counts: Record<string, number> | null;
   error: string | null;
 }

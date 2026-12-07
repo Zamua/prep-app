@@ -6,13 +6,13 @@ describe('NotifyRepo', () => {
   it('appends at second precision, lists newest first, counts and marks seen', () => {
     const { repos, clock, storage } = cell();
     clock.set(new Date(TEST_NOW.getTime() + 500));
-    const a = repos.notify.append({ title: 'A', body: 'b', url: '/a', source: 'digest' });
+    const a = repos.notify.append({ title: 'A', body: 'b', url: '/a', source: 'srs-digest' });
     clock.set(at(TEST_NOW, H));
-    const b = repos.notify.append({ title: 'B', body: 'b', url: '/b', source: 'when-ready' });
+    const b = repos.notify.append({ title: 'B', body: 'b', url: '/b', source: 'srs-when-ready' });
     expect(storage.rows('notifications_log')[0]?.['sent_at']).toBe('2026-03-14T15:00:00+00:00');
     expect(repos.notify.listRecent().map((n) => n.id)).toEqual([b, a]);
     expect(repos.notify.listRecent(1)).toHaveLength(1);
-    expect(repos.notify.listRecent()[0]).toEqual({ id: b, sent_at: '2026-03-14T16:00:00+00:00', title: 'B', body: 'b', url: '/b', source: 'when-ready', seen_at: null });
+    expect(repos.notify.listRecent()[0]).toEqual({ id: b, sent_at: '2026-03-14T16:00:00+00:00', title: 'B', body: 'b', url: '/b', source: 'srs-when-ready', seen_at: null });
     expect(repos.notify.countUnseen()).toBe(2);
     repos.notify.markAllSeen();
     expect(repos.notify.countUnseen()).toBe(0);
@@ -163,6 +163,13 @@ describe('PrefsRepo', () => {
       '{"mode":"digest","digest_hour":9,"tz":"Europe/Paris","threshold":3,"quiet_hours_enabled":false,"quiet_start_hour":22,"quiet_end_hour":8,"last_digest_date":null,"last_when_ready_at":null}',
     );
     expect(repos.prefs.getNotificationPrefs()).toEqual({ ...DEFAULT_NOTIFICATION_PREFS, tz: 'Europe/Paris', mode: 'digest' });
+  });
+
+  it('reads an unrecognized stored mode as off', () => {
+    const { repos, storage } = cell();
+    repos.prefs.setNotificationPrefs({ ...DEFAULT_NOTIFICATION_PREFS, threshold: 5 });
+    storage.sql.exec('UPDATE profile SET notification_prefs = ?', '{"mode":"hourly","threshold":5}');
+    expect(repos.prefs.getNotificationPrefs()).toEqual({ ...DEFAULT_NOTIFICATION_PREFS, threshold: 5 });
   });
 
   it('editor mode, active provider, retention, id_base, account rows', () => {

@@ -12,7 +12,7 @@ function populated() {
   c.repos.tokens.insert('h', 'prep_pat_x…yyyy', null);
   c.repos.byok.store('openai-api', 'ct', 'sk-…');
   c.repos.pushSubs.upsert('e', 'p', 'a');
-  c.repos.notify.append({ title: 't', body: 'b', url: '/u', source: 's' });
+  c.repos.notify.append({ title: 't', body: 'b', url: '/u', source: 'manual' });
   c.repos.jobs.register({ workflowId: 'w', workflowType: 'plan', deckId: d, deckName: 'd', urlPath: '/w' });
   c.repos.idempotency.recordSync('c1', 'card', 'created', q);
   return { c, d, q };

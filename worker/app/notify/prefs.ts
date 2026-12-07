@@ -1,10 +1,10 @@
 // `NotificationPrefs` validation. The route merges submitted values over
 // the stored ones, so validation runs on the merge, not on the request: a
 // partial update cannot be rejected for the fields it left alone.
+import { NOTIFY_MODES, type NotifyMode } from '../../domain/notify/wake.js';
 import { DEFAULT_NOTIFICATION_PREFS, type NotificationPrefs } from '../entities.js';
 import { boolType, enumError, intRange, intType, stringType, type ValidationDetail } from '../validation.js';
 
-export const NOTIFY_MODES = ['off', 'digest', 'when-ready'] as const;
 export const TZ_MAX_LENGTH = 64;
 
 export class PrefsInvalid extends Error {
@@ -61,7 +61,7 @@ export function validatePrefs(merged: Record<string, unknown>): NotificationPref
 
   if (errors.length) throw new PrefsInvalid(errors);
   return {
-    mode: mode as string,
+    mode: mode as NotifyMode,
     digest_hour: ints['digest_hour']!,
     tz: tz as string,
     threshold: ints['threshold']!,

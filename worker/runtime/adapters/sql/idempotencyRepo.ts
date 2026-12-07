@@ -1,7 +1,7 @@
 // The three ledgers: grading (per workflow run), offline sync (per client
 // id) and question inserts (per `<job>-insert-N` key).
 import type { Clock, IdempotencyRepo } from '../../../app/ports.js';
-import type { CardState, SyncOutcome } from '../../../app/entities.js';
+import type { CardState, SyncOutcome, SyncStatus } from '../../../app/entities.js';
 import { Db, type CellStorage } from './storage.js';
 import { isoNow } from './time.js';
 
@@ -36,10 +36,10 @@ export class SqlIdempotencyRepo implements IdempotencyRepo {
   findSync(clientId: string): SyncOutcome | null {
     const row = this.db.first('SELECT kind, status, question_id FROM offline_sync_idempotency WHERE client_id = ?', clientId);
     if (!row) return null;
-    return { kind: String(row['kind']), status: String(row['status']), question_id: row['question_id'] == null ? null : Number(row['question_id']) };
+    return { kind: row['kind'] as SyncOutcome['kind'], status: row['status'] as SyncStatus, question_id: row['question_id'] == null ? null : Number(row['question_id']) };
   }
 
-  recordSync(clientId: string, kind: 'card' | 'review', status: string, questionId: number | null): void {
+  recordSync(clientId: string, kind: SyncOutcome['kind'], status: SyncStatus, questionId: number | null): void {
     this.db.run(
       'INSERT INTO offline_sync_idempotency (client_id, kind, status, question_id, created_at) VALUES (?, ?, ?, ?, ?)',
       clientId,
