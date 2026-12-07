@@ -1,7 +1,7 @@
 // Clerk sessions: RS256 verification over WebCrypto with a single-flight
-// JWKS, the two token sources, the dormant-session read and the hosted URLs.
+// JWKS that outlives a failed refetch, the two token sources, the dormant-session read and the hosted URLs.
 // No SDK: the session JWT is the whole credential.
-import type { Clock, Identity, IdentityProvider, SignInUrls } from '../../app/ports.js';
+import { IdentityUnavailable, type Clock, type Identity, type IdentityProvider, type SignInUrls } from '../../app/ports.js';
 import type { AccountDeleter } from '../../app/settings/account.js';
 import { b64Decode, b64uDecodeText } from '../../domain/base64.js';
 import { parseCookieHeader } from '../../domain/cookies.js';
@@ -73,26 +73,76 @@ export type JwtPayload = Record<string, unknown>;
 
 const RSA = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' } as const;
 
-/** One in-flight fetch per URL per isolate; a cache only, never state. */
-const jwksCache = new Map<string, Promise<Jwk[]>>();
+/** Per URL per isolate: the last key set a fetch returned, and the fetch in flight. */
+const knownKeys = new Map<string, Jwk[]>();
+const inflightKeys = new Map<string, Promise<Jwk[]>>();
+const JWKS_TIMEOUT_MS = 5000;
 
 export function resetJwksCache(): void {
-  jwksCache.clear();
+  knownKeys.clear();
+  inflightKeys.clear();
 }
 
-async function loadJwks(url: string, fetchImpl: typeof fetch): Promise<Jwk[]> {
-  let inflight = jwksCache.get(url);
-  if (!inflight) {
-    inflight = (async () => {
-      const res = await fetchImpl(url);
-      if (!res.ok) throw new Error(`jwks ${url}: HTTP ${res.status}`);
-      const body = (await res.json()) as { keys?: Jwk[] };
-      return body.keys ?? [];
-    })();
-    jwksCache.set(url, inflight);
-    inflight.catch(() => jwksCache.delete(url));
+async function fetchJwks(url: string, fetchImpl: typeof fetch, attempt: number): Promise<Jwk[]> {
+  let status: number | null = null;
+  try {
+    const res = await fetchImpl(url, { signal: AbortSignal.timeout(JWKS_TIMEOUT_MS) });
+    status = res.status;
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const body = (await res.json()) as { keys?: Jwk[] };
+    if (!body.keys?.length) throw new Error('no keys in the response');
+    return body.keys;
+  } catch (e) {
+    const kind = e instanceof Error ? e.name : typeof e;
+    // A parse error quotes the body it choked on.
+    const message = kind === 'SyntaxError' ? 'invalid JSON' : String(e instanceof Error ? e.message : e).slice(0, 200);
+    console.warn(JSON.stringify({ event: 'jwks-fetch-failed', attempt, status, kind, message }));
+    throw e;
   }
-  return inflight;
+}
+
+/**
+ * A fresh key set, or IdentityUnavailable. Concurrent callers share the first
+ * attempt. The retry is the caller's own fetch: the shared one can fail for
+ * reasons that belong to the request that started it.
+ */
+async function refreshJwks(url: string, fetchImpl: typeof fetch): Promise<Jwk[]> {
+  let shared = inflightKeys.get(url);
+  if (!shared) {
+    shared = fetchJwks(url, fetchImpl, 1);
+    inflightKeys.set(url, shared);
+    const done = () => void inflightKeys.delete(url);
+    shared.then(done, done);
+  }
+  let keys: Jwk[];
+  try {
+    keys = await shared;
+  } catch {
+    try {
+      keys = await fetchJwks(url, fetchImpl, 2);
+    } catch {
+      throw new IdentityUnavailable('the signing keys could not be fetched');
+    }
+  }
+  knownKeys.set(url, keys);
+  return keys;
+}
+
+/** `unknown` when the set holds no key that settles the question. */
+async function checkSignature(keys: Jwk[], kid: string | null, signed: string, signature: Uint8Array): Promise<'ok' | 'bad' | 'unknown'> {
+  const match = keys.filter((k) => k.kty === 'RSA' && (kid === null || k.kid === undefined || k.kid === kid));
+  const data = new TextEncoder().encode(signed) as unknown as BufferSource;
+  for (const jwk of match) {
+    let key: CryptoKey;
+    try {
+      key = await crypto.subtle.importKey('jwk', { kty: 'RSA', n: jwk.n, e: jwk.e, alg: 'RS256', ext: true }, RSA, false, ['verify']);
+    } catch {
+      continue;
+    }
+    if (await crypto.subtle.verify(RSA.name, key, signature as unknown as BufferSource, data)) return 'ok';
+  }
+  // A known kid that did not verify is a bad token, not a stale cache.
+  return kid !== null && match.some((k) => k.kid === kid) ? 'bad' : 'unknown';
 }
 
 function decodeSegment(segment: string): JwtPayload | null {
@@ -112,7 +162,8 @@ const asString = (v: unknown): string | null => (typeof v === 'string' && v ? v 
 /**
  * Verifies a Clerk session JWT. A credential that is present but fails any
  * check answers null, exactly as a missing one does: a forged token is an
- * unauthenticated request, not an error the forger can trigger.
+ * unauthenticated request, not an error the forger can trigger. A token that
+ * cannot be checked for want of keys throws IdentityUnavailable instead.
  */
 export class ClerkVerifier {
   constructor(
@@ -129,38 +180,23 @@ export class ClerkVerifier {
     const payload = decodeSegment(rawPayload);
     if (!header || !payload) return null;
     if (header['alg'] !== 'RS256') return null;
+    // Before the signature, so a dead token is refused without needing keys.
+    if (!this.claimsOk(payload)) return null;
     const signature = b64Decode(rawSignature.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (rawSignature.length % 4)) % 4));
     if (!signature) return null;
     const kid = asString(header['kid']);
     if (!(await this.signatureOk(kid, `${rawHeader}.${rawPayload}`, signature))) return null;
-    return this.claimsOk(payload) ? payload : null;
+    return payload;
   }
 
   private async signatureOk(kid: string | null, signed: string, signature: Uint8Array): Promise<boolean> {
-    for (const refresh of [false, true]) {
-      if (refresh) jwksCache.delete(this.config.jwksUrl);
-      let keys: Jwk[];
-      try {
-        keys = await loadJwks(this.config.jwksUrl, this.fetchImpl);
-      } catch {
-        return false;
-      }
-      const match = keys.filter((k) => k.kty === 'RSA' && (kid === null || k.kid === undefined || k.kid === kid));
-      if (match.length === 0) continue;
-      const data = new TextEncoder().encode(signed) as unknown as BufferSource;
-      for (const jwk of match) {
-        let key: CryptoKey;
-        try {
-          key = await crypto.subtle.importKey('jwk', { kty: 'RSA', n: jwk.n, e: jwk.e, alg: 'RS256', ext: true }, RSA, false, ['verify']);
-        } catch {
-          continue;
-        }
-        if (await crypto.subtle.verify(RSA.name, key, signature as unknown as BufferSource, data)) return true;
-      }
-      // A known kid that did not verify is a bad token, not a stale cache.
-      if (kid !== null && match.some((k) => k.kid === kid)) return false;
+    const known = knownKeys.get(this.config.jwksUrl);
+    if (known) {
+      const verdict = await checkSignature(known, kid, signed, signature);
+      if (verdict !== 'unknown') return verdict === 'ok';
     }
-    return false;
+    const fresh = await refreshJwks(this.config.jwksUrl, this.fetchImpl);
+    return (await checkSignature(fresh, kid, signed, signature)) === 'ok';
   }
 
   private claimsOk(payload: JwtPayload): boolean {

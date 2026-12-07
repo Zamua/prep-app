@@ -18,6 +18,7 @@ export const ERROR_COPY: Record<number, readonly [string, string]> = {
   422: ['Bad input.', "The form didn't validate. Go back and try again."],
   429: ['Busy right now.', 'More requests than the service can take at the moment.'],
   500: ['Something broke.', "Sorry — that's on our end. The error has been logged."],
+  503: ['Try again in a moment.', "Sign-in couldn't be checked just now. You haven't been signed out."],
 };
 
 const FALLBACK_COPY: readonly [string, string] = [

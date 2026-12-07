@@ -1,6 +1,7 @@
 // Entry worker: a translation layer. Unauthenticated pages render here, the
 // provider flows and the Clerk webhook live here, and an identified request
 // is forwarded to its UserCell with the identity asserted in headers.
+import { IdentityUnavailable } from '../app/ports.js';
 import { isRefusal } from '../domain/jobs/refusal.js';
 import { appBase } from './appBase.js';
 import { ANON_COOKIE_HEADER, clockFor, compose, cookieHooks, noCacheHtml, TEST_NOW_HEADER, type Composition } from './compose.js';
@@ -130,9 +131,21 @@ async function answer(request: Request, url: URL, env: Env, composed: (c: Compos
     cookie = outcome!.cookie;
     return await cookieHooks(c, request, cookie, noCacheHtml(outcome!.response));
   } catch (e) {
+    if (e instanceof IdentityUnavailable) return unavailable(c, request);
     console.error(`unhandled exception on ${request.method} ${url.pathname}: ${e instanceof Error ? (e.stack ?? e.message) : e}`);
     return await cookieHooks(c, request, cookie, noCacheHtml(errorPage(c.renderer, c.buildToken, 500, request)));
   }
+}
+
+/** No redirect and no cookie change, so the session survives the retry. */
+function unavailable(c: Composition, request: Request): Response {
+  const response =
+    wantsJson(request) || request.headers.has('hx-request')
+      ? Response.json({ detail: 'Sign-in could not be checked. Try again.' }, { status: 503 })
+      : errorPage(c.renderer, c.buildToken, 503, request);
+  response.headers.set('cache-control', 'no-store');
+  response.headers.set('retry-after', '2');
+  return response;
 }
 
 const plain = (response: Response): Outcome => ({ response, cookie: { kind: 'none' } });
