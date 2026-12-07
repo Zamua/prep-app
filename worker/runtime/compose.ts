@@ -63,7 +63,6 @@ import type { TestPins } from './cells/seed/pins.js';
 import { DATA_TABLES } from './adapters/sql/schema.js';
 import {
   countRows,
-  lastRowid,
   DIRECTORY_MIGRATIONS,
   importGlobalCellRows,
   JOB_MIGRATIONS,
@@ -81,6 +80,7 @@ import {
 } from './adapters/sql/index.js';
 import type { CellStorage, ReadCachedStorage } from './storage.js';
 import { activityLogOf } from './adapters/activity.js';
+import { countIds, type IdCounts } from './adapters/sql/idMarks.js';
 import { resolveBuildToken } from './buildToken.js';
 import type { Env, InstantLimitEnv, PublicServiceVars } from './env.js';
 import { NOW_HEADER } from './cells/router.js';
@@ -195,7 +195,7 @@ export interface Composition {
   importGlobalRows(storage: CellStorage, table: string, rows: readonly Record<string, unknown>[]): number;
   countRows(storage: CellStorage, table: string): number;
   /** The highest id an autoincrement table has handed out. */
-  lastRowid(storage: CellStorage, table: string): number;
+  countIds(storage: CellStorage): () => IdCounts;
   activity: ActivityLog;
   resetIdBlock(storage: CellStorage): void;
   /** The seed's column pins over a cell's storage; test seeding only. */
@@ -475,7 +475,7 @@ export function compose(env: Env, warn: (msg: string) => void = console.warn): C
     dataTables: DATA_TABLES,
     importGlobalRows: (storage, table, rows) => importGlobalCellRows(storage.sql, table, rows),
     countRows: (storage, table) => countRows(storage.sql, table),
-    lastRowid: (storage, table) => lastRowid(storage.sql, table),
+    countIds,
     activity: activityLogOf(env.ACTIVITY, env.ACTIVITY_SALT),
     seedIdBlock: (storage, idx) => seedSequences(storage.sql, idx),
     resetIdBlock: (storage) => resetSequences(storage.sql),

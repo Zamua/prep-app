@@ -216,23 +216,24 @@ export class UserCell extends DurableObject<Env> implements UserCellRpc, seedCel
   /**
    * Runs `work` and reports what it did for the account's owner: the decks
    * and reviews it inserted, read off the id counters so every write path
-   * counts without knowing it is counted, and the trivia answers it recorded. An anonymous account reports
-   * nothing.
+   * counts without knowing it is counted, and the trivia answers it recorded.
+   * An anonymous account, and a deploy that logs no activity, report nothing
+   * and count nothing.
    */
   private async reporting<T>(repos: UserRepos, seen: { active: boolean; signup: boolean }, work: () => Promise<T> | T): Promise<T> {
-    const mark = () => ({ reviews: this.c.lastRowid(this.storage, 'reviews'), decks: this.c.lastRowid(this.storage, 'decks') });
-    const before = mark();
+    if (!this.c.activity.enabled || repos.prefs.get()?.is_anonymous) return work();
+    const inserted = this.c.countIds(this.storage);
     const answersBefore = repos.trivia.answersRecorded();
     try {
       return await work();
     } finally {
+      const ids = inserted();
       const profile = repos.prefs.get();
       if (profile !== null && !profile.is_anonymous) {
-        const after = mark();
         await this.c.activity.record(profile.login, activityEvents({
           ...seen,
-          reviews: after.reviews - before.reviews,
-          decks: after.decks - before.decks,
+          reviews: ids.reviews,
+          decks: ids.decks,
           triviaAnswers: repos.trivia.answersRecorded() - answersBefore,
         }));
       }

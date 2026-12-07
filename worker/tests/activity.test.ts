@@ -1,7 +1,7 @@
 // Activity events: one data point per action, the actor only as a keyed hash,
 // and a write that can never fail the request it describes.
 import { createHmac } from 'node:crypto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { activityEvents, dataPoint } from '../domain/activity';
 import { activityLogOf, type ActivityDataset } from '../runtime/adapters/activity';
 import { composeWith } from '../runtime/compose';
@@ -155,6 +155,21 @@ describe('the user cell reports activity', () => {
     ds.points.length = 0;
     await as(USER, `/t/review/${qid}`, { method: 'POST' });
     expect(actions()).toEqual([['active', 1], ['card_review', 3]]);
+  });
+
+  it('reads the id counters only around a write that can hand one out', async () => {
+    const state = fakeCellState();
+    const counted = new RoutedCell(state, env, ROUTES);
+    await state.ready();
+    const exec = vi.spyOn(state.storage.sql, 'exec');
+    const reads = () => exec.mock.calls.filter(([q]) => q.includes('sqlite_sequence WHERE name IN')).length;
+    const send = (subject: string, path: string, method = 'GET', kind?: string) =>
+      counted.fetch(req(path, { method, headers: { [SUBJECT_HEADER]: subject, ...(kind ? { [KIND_HEADER]: kind } : {}) } }));
+
+    await send(USER, '/t/read');
+    expect(reads()).toBe(0);
+    await send(USER, '/t/deck', 'POST');
+    expect(reads()).toBe(2);
   });
 
   it('counts the trivia answers a request recorded', async () => {

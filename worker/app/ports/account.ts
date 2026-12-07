@@ -108,6 +108,8 @@ export interface UserRepos {
 
 /** Usage events for aggregate counts. `record` never rejects. */
 export interface ActivityLog {
+  /** False where nothing is written, so nothing need be counted. */
+  readonly enabled: boolean;
   record(actorId: string, events: readonly ActivityEvent[]): Promise<void>;
 }
 

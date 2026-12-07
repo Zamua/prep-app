@@ -157,10 +157,28 @@ export class ReadCache {
   private readonly results = new Map<string, Held>();
   private bytes = 0;
   private readonly log: LoggedWrite[] = [];
+  private readonly watchers = new Set<{ tables: readonly string[]; run: () => void }>();
   /** `total_changes()` after the last write through here; null when unknown. */
   private changes: number | null = null;
 
   constructor(private readonly raw: CellStorage) {}
+
+  /** Runs `run` once, just before the first write that may land on `tables`.
+   * Returns the call that stops watching. */
+  beforeWrite(tables: readonly string[], run: () => void): () => void {
+    const watcher = { tables, run };
+    this.watchers.add(watcher);
+    return () => void this.watchers.delete(watcher);
+  }
+
+  /** `written` is null for a write nothing can be said about. */
+  private announce(written: readonly string[] | null): void {
+    for (const w of this.watchers) {
+      if (written !== null && !w.tables.some((t) => written.includes(t))) continue;
+      this.watchers.delete(w);
+      w.run();
+    }
+  }
 
   mark(): Mark {
     return { epoch: this.epoch, tick: this.tick };
@@ -215,6 +233,7 @@ export class ReadCache {
   /** A write of this cell's own: anything changed before it is caught, and its
    * own count is absorbed after it. */
   write<T>(sent: { sql: string; bindings: readonly unknown[]; tables: readonly string[] } | null, fn: () => T): T {
+    this.announce(sent?.tables ?? null);
     this.verify();
     if (sent === null) this.drop();
     else {
