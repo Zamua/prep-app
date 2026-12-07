@@ -6,8 +6,9 @@ import type { Env } from '../env.js';
 import { pageByRowid, type CellStorage, type DumpPage } from '../storage.js';
 import { parseCellImage, type CellImage, type ImageRestore } from '../../domain/cellImage.js';
 import { applyImage, imageOf } from './image.js';
+import type { DumpPageRpc, GlobalMigrationRpc, ImageRpc, WipeRpc } from './rpc.js';
 
-export class InstantLimiterCell extends DurableObject<Env> implements Limiter {
+export class InstantLimiterCell extends DurableObject<Env> implements Limiter, DumpPageRpc, GlobalMigrationRpc, ImageRpc, WipeRpc {
   private readonly c: Composition;
   private readonly repo: Sync<Limiter> & LedgerReset;
   private readonly storage: CellStorage;

@@ -5,32 +5,16 @@
 // mode: this has to run where the data goes, which is production. The seal
 // is what keeps that safe: once set, every route here answers 410.
 import { importUserChunk } from '../../app/migrate/import.js';
+import type { Directory, Limiter } from '../../app/ports.js';
 import { ChunkRejected, isChunkRefusal, parseChunk, CHUNK_TOO_LARGE, GLOBAL_TABLES, MAX_CHUNK_BYTES, MIGRATION_SEALED } from '../../domain/migrate.js';
 import { readCapped } from '../cells/routes/adapt.js';
+import type { GlobalMigrationRpc, MigrationSealRpc } from '../cells/rpc.js';
 import type { Composition } from '../compose.js';
 import { refuseWithoutInternalToken } from '../internalToken.js';
 
 export const MIGRATE_PREFIX = '/_migrate';
 
-/** The migration-only surface of a global cell. No port declares any of it
- * because nothing in the app reads it: the seal is the entry worker's gate,
- * and the two copies are a straight row move with no policy in them. */
-interface GlobalMigration {
-  importMigrationRows(table: string, rows: readonly Record<string, unknown>[]): Promise<number>;
-  migrationCounts(tables: readonly string[]): Promise<Record<string, number>>;
-}
-
-interface MigrationRun {
-  snapshot: string;
-  openedAt: string;
-}
-
-interface MigrationSeal extends GlobalMigration {
-  sealMigration(): Promise<void>;
-  migrationSealed(): Promise<boolean>;
-  beginMigrationRun(snapshot: string): Promise<MigrationRun>;
-  migrationRun(): Promise<MigrationRun | null>;
-}
+const seal = (c: Composition) => c.directory as Directory & MigrationSealRpc;
 
 /**
  * The refusal every `/_migrate/*` route owes before it does anything, or
@@ -43,7 +27,7 @@ export async function migrationGate(request: Request, c: Composition): Promise<R
   // After the token, so an unauthenticated caller learns nothing about the
   // fleet's state. A second seal answers 410 too, which is the answer a
   // retried seal wants anyway.
-  if (await (c.directory as unknown as MigrationSeal).migrationSealed()) return Response.json({ detail: MIGRATION_SEALED }, { status: 410 });
+  if (await seal(c).migrationSealed()) return Response.json({ detail: MIGRATION_SEALED }, { status: 410 });
   return null;
 }
 
@@ -58,7 +42,7 @@ export async function serveMigrate(request: Request, url: URL, c: Composition): 
 
   if (rest === '/import') return serveImport(request, c);
   if (rest === '/status') return serveStatus(url, c);
-  await (c.directory as unknown as MigrationSeal).sealMigration();
+  await seal(c).sealMigration();
   return Response.json({ sealed: true });
 }
 
@@ -77,7 +61,7 @@ async function serveImport(request: Request, c: Composition): Promise<Response> 
   if (isChunkRefusal(chunk)) return Response.json({ detail: chunk.detail }, { status: chunk.status });
   try {
     if (chunk.kind === 'run') {
-      const run = await (c.directory as unknown as MigrationSeal).beginMigrationRun(chunk.snapshot);
+      const run = await seal(c).beginMigrationRun(chunk.snapshot);
       return Response.json({ run });
     }
     if (chunk.kind === 'global') {
@@ -106,12 +90,11 @@ async function serveStatus(url: URL, c: Composition): Promise<Response> {
     // counts: the verifier reads it before it compares anything, so a run
     // against the wrong snapshot aborts instead of reading clean.
     if (cell !== 'directory') return Response.json({ tables: counts });
-    return Response.json({ tables: counts, run: await (c.directory as unknown as MigrationSeal).migrationRun() });
+    return Response.json({ tables: counts, run: await seal(c).migrationRun() });
   }
   const user = url.searchParams.get('user');
   if (!user) return Response.json({ detail: 'user or cell is required' }, { status: 422 });
   return Response.json(await c.userCells.cell(user).migrationStatus());
 }
 
-const globalCell = (c: Composition, name: string): GlobalMigration =>
-  (name === 'directory' ? c.directory : c.limiter) as unknown as GlobalMigration;
+const globalCell = (c: Composition, name: string) => (name === 'directory' ? c.directory : c.limiter) as (Directory | Limiter) & GlobalMigrationRpc;

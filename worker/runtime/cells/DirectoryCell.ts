@@ -16,6 +16,7 @@ import type { Env } from '../env.js';
 import { pageByRowid, type CellStorage, type DumpPage } from '../storage.js';
 import { parseCellImage, type CellImage, type ImageRestore } from '../../domain/cellImage.js';
 import { applyImage, imageOf } from './image.js';
+import type { DirectoryDumpRpc, DumpPageRpc, GlobalMigrationRpc, ImageRpc, MigrationRun, MigrationSealRpc } from './rpc.js';
 
 /** What a test-only dump of the directory carries. */
 const DUMP_TABLES = ['users', 'account_merges', 'merge_markers', 'tombstones'] as const;
@@ -46,15 +47,7 @@ interface ReapState {
   lastReapAt: string | null;
 }
 
-/** The migration run this fleet is under, as the verifier and the sweep
- * both read it. */
-export interface MigrationRun {
-  /** sha256 of the snapshot the run is replaying. */
-  snapshot: string;
-  openedAt: string;
-}
-
-export class DirectoryCell extends DurableObject<Env> implements Directory {
+export class DirectoryCell extends DurableObject<Env> implements Directory, DirectoryDumpRpc, DumpPageRpc, GlobalMigrationRpc, MigrationSealRpc, ImageRpc {
   private readonly c: Composition;
   private readonly storage: CellStorage;
   private readonly repo: Sync<Directory>;

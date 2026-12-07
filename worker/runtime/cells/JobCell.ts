@@ -34,6 +34,7 @@ import type { Env } from '../env.js';
 import type { CellStorage } from '../storage.js';
 import { parseCellImage, type CellImage, type ImageRestore } from '../../domain/cellImage.js';
 import { applyImage, imageOf } from './image.js';
+import type { ImageRpc, WipeRpc } from './rpc.js';
 
 /** A wake is never asked for the past: a due-now alarm lands just after now. */
 const ALARM_FLOOR_MS = 1;
@@ -42,7 +43,7 @@ const MAX_DRIVE_STEPS = 16;
 
 export class UnknownJobKind extends Error {}
 
-export class JobCell extends DurableObject<Env> implements JobCellRpc {
+export class JobCell extends DurableObject<Env> implements JobCellRpc, ImageRpc, WipeRpc {
   private readonly c: Composition;
   private readonly storage: CellStorage;
   private readonly ledger: JobLedger;

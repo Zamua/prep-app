@@ -2,9 +2,10 @@
 // user cell and everything global a run touches, a read-only cell dump, the
 // job probes, and pages a test cannot otherwise reach. The composition root
 // refuses test mode on prod, so none of this is reachable there.
-import type { UserCellRpc } from '../../app/ports.js';
+import type { Directory, JobCellRpc, Limiter, UserCellRpc } from '../../app/ports.js';
 import { isoUtc } from '../../domain/time.js';
 import { ANONYMOUS_PROFILE, UnknownProfile, type SeedRpc } from '../cells/seed/cell.js';
+import type { DirectoryDumpRpc, WipeRpc } from '../cells/rpc.js';
 import { clockFor, TEST_NOW_HEADER, type Composition } from '../compose.js';
 import type { Env } from '../env.js';
 import { errorPage, type PageFn } from '../errors.js';
@@ -13,21 +14,6 @@ import { serveTestJobs } from './testJobs.js';
 
 /** A user cell as the seed drives it: its test RPCs plus the snapshot. */
 type SeedApi = SeedRpc & Pick<UserCellRpc, 'dump'>;
-
-/** The global ledger's own reset, which the seed drives. */
-interface LimiterSeedApi {
-  wipe(): Promise<void>;
-}
-
-/** One job cell's reset, which the seed drives. */
-interface JobSeedApi {
-  wipe(): Promise<void>;
-}
-
-/** The directory's own rows, which only the test-only dump reads. */
-interface DirectorySeedApi {
-  dumpTables(): Promise<Record<string, Record<string, unknown>[]>>;
-}
 
 /** The response for a `/_test/*` request, or null when the path is not one. */
 export async function serveTestHarness(request: Request, url: URL, env: Env, c: Composition, page: PageFn): Promise<Response | null> {
@@ -55,7 +41,7 @@ async function clearAnonymous(c: Composition): Promise<void> {
     const users = await c.directory.listAnonymous(null, ANONYMOUS_PAGE);
     if (users.length === 0) return;
     for (const user of users) {
-      const cell = c.userCells.cell(user.id) as unknown as SeedApi;
+      const cell = c.userCells.cell(user.id) as UserCellRpc & SeedRpc;
       // Two RPCs, as the profile seed is: the wipe takes the schema with it,
       // and the empty seed puts it back so the id is usable again.
       await cell.wipe(ANONYMOUS_PROFILE);
@@ -73,7 +59,7 @@ async function dumpCell(request: Request, url: URL, env: Env, c: Composition): P
   const refused = refuseWithoutInternalToken(request, c.internalToken);
   if (refused) return refused;
   if (url.searchParams.get('cell') === 'directory') {
-    return Response.json({ tables: await (c.directory as unknown as DirectorySeedApi).dumpTables() });
+    return Response.json({ tables: await (c.directory as Directory & DirectoryDumpRpc).dumpTables() });
   }
   const user = url.searchParams.get('user');
   if (!user) return Response.json({ detail: 'user is required' }, { status: 422 });
@@ -97,7 +83,7 @@ async function clearJobs(stub: SeedApi, c: Composition): Promise<void> {
       if (typeof id === 'string') ids.add(id);
     }
   }
-  for (const id of ids) await (c.jobCells.cell(id) as unknown as JobSeedApi).wipe();
+  for (const id of ids) await (c.jobCells.cell(id) as JobCellRpc & WipeRpc).wipe();
 }
 
 const JOB_TABLES = ['active_workflows', 'job_progress'] as const;
@@ -121,7 +107,7 @@ async function seed(request: Request, env: Env, c: Composition): Promise<Respons
     // The instant ledger is global and durable, and the pinned clock never
     // advances, so one run's spend would refuse the next run's first
     // generation. It leaves with the data it was recorded against.
-    await (c.limiter as unknown as LimiterSeedApi).wipe();
+    await (c.limiter as Limiter & WipeRpc).wipe();
     await clearAnonymous(c);
     // The entry worker draws the anonymous id and the instant slug from its
     // own isolate's generator, which no cell's reset reaches: without this
