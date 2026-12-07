@@ -5,15 +5,11 @@ import type { CellSnapshot, InstantCard, InstantDeckResult, MigrationStatus, Mig
 import type { AgentConfig, CarriedPreferences, Clock, JobStatusWrite, JobStepRequest, Precheck, UserCellRpc, UserRepos } from '../../app/ports.js';
 import { agentConfig as agentConfigFor } from '../../app/agent/funding.js';
 import { deliverJobStatus } from '../../app/jobs/status.js';
-import { canGenerate, nextWakeAt, runWake, type WakeDeps } from '../../app/notify/wake.js';
 import type { StepOutput, WriteStepContext } from '../../app/jobs/registry.js';
 import { derive } from '../../app/viewmodels/derive.js';
 import { ACTIVITY_SKIP_HEADER, activityEvents } from '../../domain/activity.js';
 import { RowCapReached } from '../../domain/limits.js';
-import { isRefusal } from '../../domain/jobs/refusal.js';
-import { ChunkRejected } from '../../domain/migrate.js';
 import { BAD_TOKEN, NO_USER } from '../../domain/pat.js';
-import { carryPreferences, TARGET_COLUMNS, type Row } from '../../domain/merge.js';
 import { appBase } from '../appBase.js';
 import { ANON_COOKIE_HEADER, clockFor, compose, type Composition } from '../compose.js';
 import type { Env } from '../env.js';
@@ -27,7 +23,6 @@ import {
   gateRefusal,
   identityFrom,
   matchRoute,
-  NOW_HEADER,
   PAT_HASH_HEADER,
   SignInRequired,
   TokenRequired,
@@ -40,13 +35,16 @@ import {
 } from './router.js';
 import { CELL_ROUTES } from './routes/all.js';
 import * as seedCell from './seed/cell.js';
+import * as alarm from './user/alarm.js';
+import * as deletion from './user/deletion.js';
+import * as merge from './user/merge.js';
+import * as migration from './user/migration.js';
 import { parseCellImage, type CellImage, type ImageRestore } from '../../domain/cellImage.js';
-import { applyImage, imageOf } from './image.js';
+import { applyImage, imageOf, jobIdsOf } from './image.js';
 import type { DumpPageRpc, ImageRpc } from './rpc.js';
 
 /** A profile with no rows: the seed wipes and returns `{}`. */
 /** What the partials render for a job whose record no longer answers. */
-
 
 /** A job step reaching a cell the deletion already emptied. Not a refusal:
  * the write will never succeed, so the step spends its attempts and the job
@@ -63,19 +61,6 @@ const NOT_A_REQUEST = { active: false, signup: false } as const;
 export const TOMBSTONED_HEADER = 'x-prep-tombstoned';
 /** The `detail` an unauthenticated request answers with. */
 export const NOT_AUTHENTICATED = 'not authenticated';
-
-
-/** A wake is never asked for the past: a due-now alarm lands just after now. */
-const ALARM_FLOOR_MS = 1;
-/**
- * How soon a plan that is still due after a whole pass may come back. A task
- * that throws leaves its stamp unwritten, and one whose effect is a job the
- * deck is still waiting on cannot stamp anything yet; either way the retry
- * belongs a few minutes out, not on the next millisecond, or a deck that
- * cannot progress spins the alarm. A wake already in the future is
- * untouched.
- */
-const TICK_MS = 300_000;
 
 export class UserCell extends DurableObject<Env> implements UserCellRpc, seedCell.SeedRpc, DumpPageRpc, ImageRpc {
   private readonly c: Composition;
@@ -322,7 +307,7 @@ export class UserCell extends DurableObject<Env> implements UserCellRpc, seedCel
     // what gives the prune something to count from. On the tick, not the next
     // millisecond: a job that failed leaves the deck's plan due again, and a
     // due-now wake would dispatch its replacement immediately.
-    await this.ensureAlarm(TICK_MS);
+    await this.ensureAlarm(alarm.TICK_MS);
   }
 
   /** A job's write step, run here rather than in the JobCell: the
@@ -353,7 +338,7 @@ export class UserCell extends DurableObject<Env> implements UserCellRpc, seedCel
     // A write step is the one job path that adds rows here: fresh trivia
     // cards change what the deck's next wake is worth. Same tick floor as the
     // status write, for the same reason.
-    await this.ensureAlarm(TICK_MS);
+    await this.ensureAlarm(alarm.TICK_MS);
     return output;
   }
 
@@ -373,63 +358,23 @@ export class UserCell extends DurableObject<Env> implements UserCellRpc, seedCel
   }
 
   async mergeView(): Promise<CellSnapshot> {
-    return this.repos().export.project(TARGET_COLUMNS);
+    return merge.mergeView(this.repos());
   }
 
   async importRows(snapshot: CellSnapshot): Promise<Record<string, number>> {
-    return this.repos().export.importRows(snapshot, { idempotentBy: 'id', conflict: 'ignore' });
+    return merge.importRows(this.repos(), snapshot);
   }
 
-  /**
-   * One migration chunk under one transaction, so a run killed mid-user
-   * leaves whole chunks and never half a row. The id block is raised before
-   * the insert: a migrated row keeps its source id, far below the block, and
-   * seeding first is what stops a row minted later from taking the same one.
-   *
-   * A row already here is overwritten when it differs, which is what makes
-   * the second pass a delta rather than a no-op, and the count returned is
-   * rows inserted or changed.
-   */
   async importChunk(write: MigrationWrite): Promise<Record<string, number>> {
-    const repos = this.repos();
-    const tomb = repos.tombstone.get();
-    if (tomb) throw new ChunkRejected(`this account was ${tomb.reason}`);
-    try {
-      return repos.tx.sync(() => {
-        this.c.seedIdBlock(this.storage, write.idx);
-        if (write.profile) {
-          repos.export.importProfile(write.profile);
-          repos.prefs.setIdBase(write.idx);
-        }
-        if (!write.table || write.rows.length === 0) return {};
-        return repos.export.importRows({ profile: null, tables: { [write.table]: [...write.rows] } }, { idempotentBy: 'id', conflict: 'update' });
-      });
-    } catch (e) {
-      // A refusal is the runtime declining and retries; anything else is the
-      // rows themselves, usually a child sent before its parent.
-      if (isRefusal(e)) throw e;
-      throw new ChunkRejected(e instanceof Error ? e.message : String(e));
-    }
+    return migration.importChunk({ repos: this.repos(), seedIdBlock: (idx) => this.c.seedIdBlock(this.storage, idx) }, write);
   }
 
   async migrationStatus(): Promise<MigrationStatus> {
-    const repos = this.repos();
-    if (repos.tombstone.get()) return { profile: false, idx: 0, tables: {} };
-    const { profile, tables } = repos.export.counts();
-    return { profile, idx: profile ? repos.prefs.getIdBase() : 0, tables };
+    return migration.migrationStatus(this.repos());
   }
 
-  /** The COPY-IF-NULL carry, decided by the domain against this cell's own
-   * row: a column the target already chose is never overwritten, so a repeat
-   * moves nothing and counts nothing. */
   async carryPreferences(carried: CarriedPreferences): Promise<Record<string, number>> {
-    const repos = this.repos();
-    const target = repos.prefs.get();
-    if (!target) return {};
-    const { row, counts } = carryPreferences(carried as unknown as Row, target as unknown as Row);
-    if (counts['users.desired_retention']) repos.prefs.setDesiredRetention(row['desired_retention'] as number | null);
-    if (counts['users.editor_input_mode']) repos.prefs.setEditorInputMode(String(row['editor_input_mode']));
-    return counts;
+    return merge.carryInto(this.repos(), carried);
   }
 
   async createInstantDeck(input: {
@@ -447,18 +392,12 @@ export class UserCell extends DurableObject<Env> implements UserCellRpc, seedCel
     });
   }
 
-  /** Step one of deletion: the size, `deleteAll`, then the tombstone alone. Retry-safe. */
   async destroy(reason: TombstoneReason, at: string): Promise<void> {
-    const repos = this.repos();
-    if (repos.tombstone.get()) return;
-    const formerBytes = repos.tombstone.databaseSize();
-    await this.storage.deleteAll();
-    repos.tombstone.write(reason, at, formerBytes);
+    return deletion.destroy(this.storage, this.repos(), reason, at);
   }
 
-  /** Step two, its own RPC: zero-fill to the former size so the next snapshot holds no row bodies. */
   async scrub(at: string): Promise<void> {
-    this.repos().tombstone.scrub(at);
+    deletion.scrub(this.repos(), at);
   }
 
   /** The whole cell, for a move to another runtime. */
@@ -473,66 +412,24 @@ export class UserCell extends DurableObject<Env> implements UserCellRpc, seedCel
     return result;
   }
 
-  /** Every job this user has started, terminal ones included. */
   async jobIds(): Promise<string[]> {
-    return this.storage.sql
-      .exec<{ workflow_id: string }>('SELECT workflow_id FROM active_workflows ORDER BY workflow_id')
-      .toArray()
-      .map((r) => String(r.workflow_id));
+    return jobIdsOf(this.storage);
   }
 
   // ---- the alarm ---------------------------------------------------------------
 
-  /**
-   * One activation of the user's own scheduler: the digest, when-ready, each
-   * trivia deck's refill and notification, and the 24h prune. Every task's
-   * guard is a stamp it writes, so a duplicate fire costs a read.
-   */
   async alarm(): Promise<void> {
     // What a fire does rests on the rows, never on a kept read; only arming does.
     this.storage.forgetReads();
-    const repos = this.repos();
-    if (repos.tombstone.get()) {
-      await this.storage.deleteAlarm();
-      return;
-    }
-    const owner = repos.prefs.get()?.login ?? '';
-    const report = await runWake(this.wakeDeps(repos, owner));
-    if (report.failed.length) console.warn(`wake for ${owner}: ${report.failed.join('; ')}`);
-    await this.ensureAlarm(TICK_MS);
+    await alarm.fire(this.alarmHost(), this.repos());
   }
 
-  /** One shape for the arm and the run, so the two cannot answer differently. */
-  private wakeDeps(repos: UserRepos, owner: string): WakeDeps {
-    return {
-      repos,
-      webPush: this.c.webPush,
-      vapidPublicKey: this.c.vapidPublicKey,
-      runner: this.c.runner({ owner, repos }),
-      clock: this.c.clock,
-      freeTierConfigured: this.c.freeTierConfigured,
-      jobsEnabled: this.c.jobsEnabled,
-    };
+  private ensureAlarm(stillDue?: number): Promise<void> {
+    return alarm.ensure(this.alarmHost(), this.repos(), stillDue);
   }
 
-  /**
-   * Derived from the rows and nothing else, at the end of every write and in
-   * the constructor, so an eviction, a node restart and a duplicate fire all
-   * converge. `stillDue` is the gap a plan that has not moved forward waits
-   * out; a wake the plan puts in the future is armed as asked either way.
-   */
-  private async ensureAlarm(stillDue = ALARM_FLOOR_MS): Promise<void> {
-    const repos = this.repos();
-    const current = await this.storage.getAlarm();
-    const wake = repos.tombstone.get() || !this.c.periodicWork ? null : nextWakeAt(repos, this.c.clock, canGenerate({ repos, freeTierConfigured: this.c.freeTierConfigured, jobsEnabled: this.c.jobsEnabled }));
-    if (wake === null) {
-      if (current !== null) await this.storage.deleteAlarm();
-      return;
-    }
-    const now = this.c.clock.now().getTime();
-    const wanted = new Date(wake).getTime();
-    const target = wanted <= now ? now + stillDue : Math.max(wanted, now + ALARM_FLOOR_MS);
-    if (current !== target) await this.storage.setAlarm(target);
+  private alarmHost(): alarm.AlarmHost {
+    return { c: this.c, storage: this.storage };
   }
 }
 

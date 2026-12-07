@@ -104,3 +104,12 @@ export async function applyImage(storage: CellStorage, image: CellImage): Promis
   for (const [key, val] of Object.entries(image.kv)) await storage.put(key, val);
   return { restored: true, rows };
 }
+
+/** Every job a user cell has started, terminal ones included: a move takes
+ * their cells along. */
+export function jobIdsOf(storage: CellStorage): string[] {
+  return storage.sql
+    .exec<{ workflow_id: string }>('SELECT workflow_id FROM active_workflows ORDER BY workflow_id')
+    .toArray()
+    .map((r) => String(r.workflow_id));
+}
