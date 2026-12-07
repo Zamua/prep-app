@@ -31,23 +31,24 @@ export function init({rootPath = ""} = {}) {
   const cancel = document.getElementById("improve-cancel");
   if (!dlg || !form) return;
 
-  document.querySelectorAll(".qcard-action--improve").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-      e.preventDefault();
-      const qid = btn.dataset.qid;
-      const cardPrompt = btn.dataset.prompt || "";
-      form.action = `${rootPath}/question/${qid}/improve`;
-      if (ctx) {
-        ctx.innerHTML =
-          `<span class="improve-card-num">№ ${qid}</span> ` +
-          escapeHtml(cardPrompt) +
-          (cardPrompt.length >= 200 ? "…" : "");
-      }
-      if (promptInput) promptInput.value = "";
-      dlg.showModal();
-      // Focus the prompt after showModal so iOS pops the keyboard.
-      requestAnimationFrame(() => promptInput && promptInput.focus());
-    });
+  // Delegated: cards appended later need no wiring.
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest(".qcard-action--improve");
+    if (!btn) return;
+    e.preventDefault();
+    const qid = btn.dataset.qid;
+    const cardPrompt = btn.dataset.prompt || "";
+    form.action = `${rootPath}/question/${qid}/improve`;
+    if (ctx) {
+      ctx.innerHTML =
+        `<span class="improve-card-num">№ ${qid}</span> ` +
+        escapeHtml(cardPrompt) +
+        (cardPrompt.length >= 200 ? "…" : "");
+    }
+    if (promptInput) promptInput.value = "";
+    dlg.showModal();
+    // Focus the prompt after showModal so iOS pops the keyboard.
+    requestAnimationFrame(() => promptInput && promptInput.focus());
   });
 
   if (cancel) cancel.addEventListener("click", () => dlg.close());

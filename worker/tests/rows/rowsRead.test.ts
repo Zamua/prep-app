@@ -10,7 +10,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { workerEnv } from '../api/harness.js';
 import { buildAccount, DECKS, NOW, REALISTIC, type Account, type AccountShape } from './account.js';
 import { Day } from './day.js';
-import { BIG_CARDS, LIBRARY_CARDS, BIG_DECK, buildLibrary } from './library.js';
+import { BIG_DECK, buildLibrary, LIBRARY_CARDS, LIBRARY_DUE } from './library.js';
+import { DECK_PAGE_SIZE } from '../../app/decks/pages.js';
 import { unboundedLoops } from './plans.js';
 import { Recorder, snapshot, type Snapshot } from './recorder.js';
 import { locateWorkerd, Workerd, type Tally } from './workerd.js';
@@ -60,10 +61,12 @@ async function recordDay(shape: AccountShape): Promise<RecordedDay> {
 
 /** The page reads on a large library, and their ceilings. A listed card costs
  * four rows: its question through the index, its schedule, and the seek for
- * reviews its counters have not taken in. */
+ * reviews its counters have not taken in. The deck page also counts the due
+ * cards, off the due index: two rows for each one the account has. */
 const PAGE_CEILINGS: Record<string, number> = {
   dashboard: 1_100,
-  'deck page': 4 * BIG_CARDS + 100,
+  'deck page': 4 * DECK_PAGE_SIZE + 2 * LIBRARY_DUE + 100,
+  'deck page, next cards': 4 * DECK_PAGE_SIZE + 100,
   // Every card goes to the device: its question and its schedule.
   'offline snapshot': 2 * LIBRARY_CARDS + 300,
 };
@@ -72,8 +75,8 @@ const PAGE_CEILINGS: Record<string, number> = {
 const PAGE_WALKS: Record<string, string[]> = {
   // A trivia deck's mastery figures are counted from its cards.
   dashboard: ['questions: SEARCH q USING COVERING INDEX idx_questions_deck (deck_id=?)'],
-  // The page lists every card of its deck.
-  'deck page': ['questions: SEARCH q USING INDEX idx_questions_deck (deck_id=?)'],
+  'deck page': [],
+  'deck page, next cards': [],
   // The snapshot is the whole library, by design.
   'offline snapshot': ['questions: SCAN q'],
 };
@@ -83,8 +86,10 @@ async function recordPages(reviewsPerCard: number): Promise<RecordedDay> {
   const snap = snapshot(account.storage);
   const rec = new Recorder(account.storage);
   const day = new Day(account.env, account);
+  const { id: cursor } = account.storage.db.prepare('SELECT id FROM questions WHERE deck_id = ? ORDER BY id DESC LIMIT 1 OFFSET ?').get(account.deckIds.get(BIG_DECK)!, DECK_PAGE_SIZE - 1) as { id: number };
   await rec.during('dashboard', () => day.dashboard());
   await rec.during('deck page', () => day.deckPage(BIG_DECK));
+  await rec.during('deck page, next cards', () => day.get(`/deck/${BIG_DECK}/cards?before=${cursor}&shown=${DECK_PAGE_SIZE}`));
   await rec.during('offline snapshot', () => day.get('/api/offline/snapshot'));
   return { account, snap, rec };
 }
@@ -175,7 +180,7 @@ describe.skipIf(WORKERD === null)('rows read per request, measured by workerd', 
     }
   });
 
-  it("deck page: bounded by that deck's own cards", () => {
+  it('deck page: bounded by the cards it lists and the cards due', () => {
     for (const day of [lived, older]) {
       const db = day.account.storage.db;
       const deck = day.account.deckIds.get(DECKS[1]!)!;
@@ -185,7 +190,8 @@ describe.skipIf(WORKERD === null)('rows read per request, measured by workerd', 
       const uncounted = (
         db.prepare('SELECT COUNT(*) AS n FROM reviews r JOIN cards c ON c.question_id = r.question_id JOIN questions q ON q.id = r.question_id WHERE q.deck_id = ? AND r.id > c.counted_through').get(deck) as { n: number }
       ).n;
-      expect(perRequest(day, 'deck page')).toBeLessThanOrEqual(4 * cards + 1.5 * uncounted + 100);
+      const due = (db.prepare('SELECT COUNT(*) AS n FROM cards WHERE next_due <= ?').get(NOW.replace('Z', '+00:00')) as { n: number }).n;
+      expect(perRequest(day, 'deck page')).toBeLessThanOrEqual(4 * Math.min(cards, DECK_PAGE_SIZE) + 1.5 * uncounted + 2 * due + 100);
     }
   });
 });

@@ -36,6 +36,7 @@ type CookieHeader = { 'set-cookie': string };
 /** The templates a page use case may answer with, the job partials among them. */
 export type View =
   | 'deck.html'
+  | 'partials/deck_cards.html'
   | 'deck_edit_ai.html'
   | 'deck_export.html'
   | 'deck_import_anki.html'

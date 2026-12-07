@@ -77,6 +77,7 @@ export const pageRoutes: readonly Route[] = [
   route('GET', '/deck/{name}/export.apkg', 'user', (p, { repos, ports, subject }) => decks.deckExportApkg(repos, p, { apkg: ports.apkg, subject })),
   route('GET', '/deck/{name}/question/new', 'user', (p, { repos }) => decks.questionNewForm(repos, p)),
   route('POST', '/deck/{name}/question/new', 'user', (p, { repos }) => decks.questionNewSubmit(repos, p)),
+  route('GET', '/deck/{name}/cards', 'user', (p, { repos }) => decks.deckMoreCards(repos, p)),
   route('GET', '/deck/{name}', 'user', (p, { repos }) => decks.deckView(repos, p)),
 
   // Questions.

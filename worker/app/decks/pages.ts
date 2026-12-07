@@ -158,23 +158,45 @@ export async function deckNewTriviaCreate(repos: UserRepos, req: PageRequest, de
 
 // ---- one deck --------------------------------------------------------------
 
+export const DECK_PAGE_SIZE = 50;
+
+const positive = (raw: string | null): number | null => (raw !== null && /^[1-9]\d{0,15}$/.test(raw) ? Number(raw) : null);
+
+/** The cards the deck page lists next, and where the list goes on from there.
+ * `shown` counts the cards listed once these are. */
+function deckWindow(repos: UserRepos, id: number, name: string, before: number | null, take: number, listed = 0) {
+  const total = repos.questions.countInDeck(id);
+  const questions = repos.questions.newestInDeck(id, take, before);
+  const shown = listed + questions.length;
+  const next = Math.min(DECK_PAGE_SIZE, total - shown);
+  const more = next > 0 && questions.length === take ? { before: questions[questions.length - 1]!.id, next } : null;
+  return { deck_name: name, questions, total_cards: total, shown, more };
+}
+
+/** The next cards alone, for the page to append. */
+export function deckMoreCards(repos: UserRepos, req: PageRequest): PageResult {
+  const name = req.params['name']!;
+  const before = positive(req.query.get('before'));
+  if (before === null) throw badRequest('before must be a card id');
+  return page('partials/deck_cards.html', deckWindow(repos, deckId(repos, name), name, before, DECK_PAGE_SIZE, positive(req.query.get('shown')) ?? 0));
+}
+
 export function deckView(repos: UserRepos, req: PageRequest): PageResult {
   const name = req.params['name']!;
   const id = repos.decks.getOrCreate(name);
-  const cards = repos.questions.listInDeck(id);
+  const window = deckWindow(repos, id, name, null, positive(req.query.get('show')) ?? DECK_PAGE_SIZE);
   const type = repos.decks.getType(id);
   const meta = repos.decks.getMeta(id);
   const isTrivia = type === 'trivia';
   const isSrs = type === 'srs';
   return page('deck.html', {
-    deck_name: name,
-    questions: cards,
+    ...window,
     deck_type: type ?? 'srs',
     // The template still calls the trivia metadata `trivia`.
     trivia: meta,
     deck_meta: meta,
     trivia_stats: isTrivia ? repos.trivia.deckStats(id) : null,
-    due_count: cards.filter((c) => !c.suspended && c.next_due !== null && c.next_due <= req.now).length,
+    due_count: isTrivia ? 0 : repos.questions.dueInDeck(id, req.now),
     deck_retention: isSrs ? repos.decks.getDesiredRetention(id) : null,
     user_retention: isSrs ? repos.prefs.getDesiredRetention() : null,
     retention_presets: isSrs ? RETENTION_PRESETS : null,

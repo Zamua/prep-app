@@ -30,7 +30,7 @@
     <details class="deck-overflow-menu">
       <summary title="More actions" aria-label="More actions"><span aria-hidden="true">⋯</span></summary>
       <div class="deck-overflow-body">
-        {% set has_cards = (questions|length) > 0 %}
+        {% set has_cards = total_cards > 0 %}
         {% set delete_inline = true %}
         {% include "partials/deck_overflow_menu.html" %}
       </div>
@@ -106,7 +106,7 @@
       </span>
       <span class="meta-divider" aria-hidden="true">·</span>
       <span class="meta-figure">
-        <span class="figure">{{ questions|length }}</span>
+        <span class="figure">{{ total_cards }}</span>
         <span class="figure-label">total cards</span>
       </span>
     </p>
@@ -204,136 +204,12 @@
 </section>
 {% endif %}
 
-{% if questions|length %}
+{% if total_cards %}
   <section class="card-index">
-    <p class="section-eyebrow"><span>The collection</span><span class="rule"></span></p>
+    <p class="section-eyebrow"><span>The collection · newest first</span><span class="rule"></span></p>
     <p class="card-index-hint">Tap any card to preview its full contents.</p>
-    <ol class="qcards" role="list" start="1">
-      {% for q in questions %}
-        <li class="qcard{% if q.suspended %} is-suspended{% endif %}"
-            style="--i: {{ loop.index }}"
-            data-qid="{{ q.id }}"
-            tabindex="0"
-            role="button"
-            aria-label="Preview card {{ q.id }}">
-          <header class="qcard-head">
-            <span class="qcard-num">№ {{ q.id }}</span>
-            <span class="qcard-tags">
-              <span class="tag tag-type tag-{{ q.type }}">{{ q.type }}</span>
-              {# Topic can be long; chip truncates with ellipsis (CSS).
-                 Tapping the card opens the full preview dialog where
-                 the topic shows in full — no extra popover needed. #}
-              {% if q.topic %}<span class="tag tag-topic" title="{{ q.topic }}">{{ q.topic }}</span>{% endif %}
-              {# Always rendered, CSS hides on non-suspended cards.
-                 Lets the JS suspend/unsuspend toggle update the chip
-                 inline by just flipping the qcard's .is-suspended. #}
-              <span class="tag tag-suspended">suspended</span>
-            </span>
-          </header>
-          <p class="qcard-prompt">{{ q.prompt|slice(0, 220) }}{% if q.prompt|length > 220 %}…{% endif %}</p>
-
-          {# Pre-rendered full preview for the dialog. Lives in a <template>
-             so it doesn't render inline; JS clones it into the dialog body
-             on click. #}
-          <template class="qcard-preview-tpl">
-            <header class="card-preview-head">
-              <span class="qcard-num">№ {{ q.id }}</span>
-              <span class="qcard-tags">
-                <span class="tag tag-type tag-{{ q.type }}">{{ q.type }}</span>
-                {% if q.topic %}<span class="tag tag-topic">{{ q.topic }}</span>{% endif %}
-                {% if q.suspended %}<span class="tag tag-suspended">suspended</span>{% endif %}
-                {% if q.language %}<span class="tag lang-tag">{{ q.language }}</span>{% endif %}
-              </span>
-            </header>
-            <p class="section-eyebrow"><span>The question</span><span class="rule"></span></p>
-            <div class="study-prompt prose">{{ q.prompt | markdown }}</div>
-            {% if q.type in ['mcq', 'multi'] and q.choices_list|length %}
-              <p class="section-eyebrow"><span>Choices</span><span class="rule"></span></p>
-              <ul class="card-preview-choices">
-                {% for c in q.choices_list %}<li>{{ c }}</li>{% endfor %}
-              </ul>
-            {% endif %}
-            {% if q.skeleton %}
-              <p class="section-eyebrow"><span>Skeleton</span><span class="rule"></span></p>
-              <pre class="reproduction">{{ q.skeleton }}</pre>
-            {% endif %}
-            <p class="section-eyebrow"><span>Answer</span><span class="rule"></span></p>
-            {% if q.type == 'code' %}
-              <pre class="reproduction reproduction-model">{{ q.answer }}</pre>
-            {% else %}
-              <div class="prose-answer prose-answer-model prose">{{ q.answer | markdown }}</div>
-            {% endif %}
-            {% if q.rubric %}
-              <p class="section-eyebrow"><span>Rubric</span><span class="rule"></span></p>
-              <pre class="reproduction reproduction-rubric">{{ q.rubric }}</pre>
-            {% endif %}
-            <p class="section-eyebrow"><span>SRS state</span><span class="rule"></span></p>
-            <p class="card-preview-stats">
-              {{ q.rights or 0 }}/{{ q.attempts or 0 }} correct
-              {% if q.next_due %} · next due {{ q.next_due|slice(0, 10) }}{% endif %}
-              {% if q.last_review %} · last seen {{ q.last_review|slice(0, 10) }}{% endif %}
-              {% if q.step is not none %} · step {{ q.step }}{% endif %}
-            </p>
-          </template>
-
-          <footer class="qcard-foot">
-            <span class="qcard-stats">
-              {{ q.rights or 0 }}/{{ q.attempts or 0 }} correct{% if q.next_due %} <span class="qcard-stats-divider">·</span> next {{ q.next_due|slice(5, 10) }}{% endif %}
-            </span>
-            <span class="qcard-actions">
-              {# Manual edit — always available. Pencil icon = "edit by hand". #}
-              <a class="qcard-action" href="{{ root }}/question/{{ q.id }}/edit"
-                 aria-label="Edit this card by hand">
-                {{ icon('pencil-simple-line', class_='icon icon-inline') }}
-                <span class="qcard-action-label">edit</span>
-              </a>
-              {% if agent_available %}
-                {# AI improve — opens a modal so the layout doesn't
-                   shift on tap. The dialog itself is rendered once at
-                   the page level (below); this button just opens it
-                   with this card's qid + prompt as context. #}
-                <button type="button"
-                        class="qcard-action qcard-action--improve"
-                        data-qid="{{ q.id }}"
-                        data-prompt="{{ q.prompt|slice(0, 200) }}"
-                        aria-label="Improve this card with AI">
-                  {{ icon('sparkle', class_='icon icon-inline') }}
-                  <span class="qcard-action-label">improve</span>
-                </button>
-              {% endif %}
-              {# Both forms always rendered; CSS shows one based on the
-                 qcard's .is-suspended class. JS below toggles the class
-                 after a successful fetch POST so the user gets an
-                 inline state change without a full-page reload. #}
-              {# Both forms always rendered; CSS shows one based on the
-                 qcard's .is-suspended class. htmx toggles the class
-                 only on a successful request — this lets us update
-                 inline without rendering a fragment, since the only
-                 visual change is the class flip (CSS handles the rest). #}
-              <form action="{{ root }}/question/{{ q.id }}/suspend" method="post"
-                    class="qcard-action-form qcard-action-form--suspend"
-                    hx-post="{{ root }}/question/{{ q.id }}/suspend"
-                    hx-swap="none"
-                    data-after-success="mark-suspended">
-                <button class="qcard-action" type="submit" aria-label="Suspend this card">
-                  {{ icon('pause', class_='icon icon-inline') }}
-                  <span class="qcard-action-label">suspend</span>
-                </button>
-              </form>
-              <form action="{{ root }}/question/{{ q.id }}/unsuspend" method="post"
-                    class="qcard-action-form qcard-action-form--unsuspend"
-                    hx-post="{{ root }}/question/{{ q.id }}/unsuspend"
-                    hx-swap="none"
-                    data-after-success="unmark-suspended">
-                <button class="qcard-action" type="submit" aria-label="Unsuspend this card">
-                  {{ icon('play', class_='icon icon-inline') }}
-                  <span class="qcard-action-label">unsuspend</span>
-                </button>
-              </form>
-            </span>
-          </footer>
-        </li>
-      {% endfor %}
+    <ol class="qcards" role="list">
+      {% include "partials/deck_cards.html" %}
     </ol>
   </section>
 {% else %}
@@ -404,8 +280,8 @@
   <form method="post" action="{{ root }}/deck/{{ deck_name }}/delete" class="delete-form">
     <h2 class="delete-headline">Delete <em>{{ deck_display }}</em>?</h2>
     <p class="delete-warn">
-      This permanently removes <strong>{{ questions|length }}</strong>
-      card{{ '' if questions|length == 1 else 's' }} plus all reviews
+      This permanently removes <strong>{{ total_cards }}</strong>
+      card{{ '' if total_cards == 1 else 's' }} plus all reviews
       and SRS state for this deck. Other decks are unaffected.
     </p>
     <p class="delete-warn">

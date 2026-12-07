@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { RETENTION_PRESETS } from '../../app/settings/srs.js';
-import { seeded } from './setup.js';
+import { seeded, type Harness } from './setup.js';
 
 describe('GET /deck/{name}', () => {
-  it('lists an SRS deck by next due, the suspended card marked, with the retention presets', async () => {
+  it('lists an SRS deck newest first, the suspended card marked, with the retention presets', async () => {
     const h = await seeded('reader');
     expect((await h.get('/deck/world-capitals')).status).toBe(200);
     expect(h.rendered()?.template).toBe('deck.html');
@@ -18,7 +18,7 @@ describe('GET /deck/{name}', () => {
       deck_meta: { display_name: 'World Capitals', pinned: false, notifications_enabled: true },
     });
     const questions = ctx['questions'] as { id: number; suspended: boolean }[];
-    expect(questions.map((q) => q.id)).toEqual([6, 1, 2, 3, 4, 5]);
+    expect(questions.map((q) => q.id)).toEqual([6, 5, 4, 3, 2, 1]);
     expect(questions.filter((q) => q.suspended).map((q) => q.id)).toEqual([6]);
   });
 
@@ -33,7 +33,7 @@ describe('GET /deck/{name}', () => {
       trivia_stats: { mastered: 1, total: 3, unanswered: 2, wrong: 0 },
       deck_meta: { display_name: 'World History Trivia', interval_minutes: 1440 },
     });
-    expect((ctx['questions'] as { id: number }[]).map((q) => q.id)).toEqual([10, 11, 12]);
+    expect((ctx['questions'] as { id: number }[]).map((q) => q.id)).toEqual([12, 11, 10]);
   });
 
   it('renders a deck with no cards', async () => {
@@ -48,6 +48,52 @@ describe('GET /deck/{name}', () => {
     expect(h.rendered()?.context['deck_name']).toBe('brand-new');
     expect((await h.get('/')).status).toBe(200);
     expect(Object.keys(h.rendered()?.context['deck_display'] as object)).toContain('brand-new');
+  });
+});
+
+describe('the card list, a page at a time', () => {
+  const reposOf = (h: Harness) => h.c.userRepos(h.state.fake, h.c.clock);
+  const big = async () => {
+    const h = await seeded('reader');
+    const repos = reposOf(h);
+    const deck = repos.decks.create('rivers');
+    const ids = Array.from({ length: 120 }, (_, i) => repos.questions.add(deck, { type: 'short', prompt: `river ${i}`, answer: 'a' }));
+    return { h, newest: [...ids].reverse() };
+  };
+  const view = (h: Awaited<ReturnType<typeof big>>['h']) => {
+    const { questions, ...rest } = h.rendered()!.context as { questions: { id: number }[]; shown: number; total_cards: number; more: { before: number; next: number } | null };
+    return { ...rest, ids: questions.map((q) => q.id) };
+  };
+
+  it('opens on the newest 50 and counts the whole deck', async () => {
+    const { h, newest } = await big();
+    await h.get('/deck/rivers');
+    expect(view(h)).toMatchObject({ ids: newest.slice(0, 50), shown: 50, total_cards: 120, more: { before: newest[49], next: 50 } });
+  });
+
+  it('appends the following cards, and stops offering at the end', async () => {
+    const { h, newest } = await big();
+    await h.get(`/deck/rivers/cards?before=${newest[49]}&shown=50`);
+    expect(h.rendered()?.template).toBe('partials/deck_cards.html');
+    expect(view(h)).toMatchObject({ ids: newest.slice(50, 100), shown: 100, more: { before: newest[99], next: 20 } });
+    await h.get(`/deck/rivers/cards?before=${newest[99]}&shown=100`);
+    expect(view(h)).toMatchObject({ ids: newest.slice(100), shown: 120, more: null });
+  });
+
+  it('holds more cards on one page for the link used without scripts', async () => {
+    const { h, newest } = await big();
+    await h.get('/deck/rivers?show=100');
+    expect(view(h)).toMatchObject({ ids: newest.slice(0, 100), shown: 100, more: { next: 20 } });
+    await h.get('/deck/rivers?show=nonsense');
+    expect(view(h).shown).toBe(50);
+  });
+
+  it('refuses a missing or malformed cursor and an unknown deck, creating none', async () => {
+    const { h } = await big();
+    expect((await h.get('/deck/rivers/cards')).status).toBe(400);
+    expect((await h.get('/deck/rivers/cards?before=-1')).status).toBe(400);
+    expect((await h.get('/deck/nowhere/cards?before=5')).status).toBe(404);
+    expect(reposOf(h).decks.listNames().map((d) => d.name)).not.toContain('nowhere');
   });
 });
 

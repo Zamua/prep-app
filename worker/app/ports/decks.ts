@@ -62,6 +62,10 @@ export interface QuestionRepo {
   get(qid: number): Question | null;
   moveToDeck(questionIds: readonly number[], destDeckId: number): number;
   listInDeck(deckId: number): DeckCard[];
+  /** At most `limit` cards, newest first, older than `before` when given. */
+  newestInDeck(deckId: number, limit: number, before: number | null): DeckCard[];
+  /** The deck's unsuspended cards due by `at`. */
+  dueInDeck(deckId: number, at: string): number;
   /** Every card of the deck as `get` reads it, by id. */
   listFullInDeck(deckId: number): Question[];
   countInDeck(deckId: number): number;

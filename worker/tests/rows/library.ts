@@ -19,6 +19,8 @@ const TRIVIA_CARDS = 200;
 export const LIBRARY_CARDS = BIG_CARDS + (SRS_DECKS - 1) * SMALL_CARDS + TRIVIA_CARDS;
 /** One card in twenty is due now. */
 const DUE_EVERY = 20;
+/** SRS cards due, and the trivia cards, which count as due until answered. */
+export const LIBRARY_DUE = (BIG_CARDS + (SRS_DECKS - 1) * SMALL_CARDS) / DUE_EVERY + TRIVIA_CARDS;
 const DAY = 86_400_000;
 
 const iso = (ms: number) => new Date(ms).toISOString().replace('.000Z', '+00:00');
