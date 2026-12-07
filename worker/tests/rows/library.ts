@@ -15,6 +15,8 @@ export const BIG_CARDS = 1000;
 export const SRS_DECKS = 19;
 const SMALL_CARDS = 100;
 const TRIVIA_CARDS = 200;
+/** Every card the library holds, trivia included. */
+export const LIBRARY_CARDS = BIG_CARDS + (SRS_DECKS - 1) * SMALL_CARDS + TRIVIA_CARDS;
 /** One card in twenty is due now. */
 const DUE_EVERY = 20;
 const DAY = 86_400_000;
