@@ -322,10 +322,10 @@ export function triviaDeckUnmute(req: PageRequest, deps: TriviaDeps): PageResult
   return redirect('/');
 }
 
-/** The three notif-edit routes share one response shape: an htmx caller
+/** The three notif-edit routes share one response shape: an in-place caller
  * swaps the popover, everyone else is sent back where they came from. */
 function notifEdit(req: PageRequest, repos: UserRepos, deckId: number): PageResult {
-  if (req.htmx) return page('partials/notif_edit.html', { deck_meta: repos.decks.getMeta(deckId) });
+  if (req.inPlace) return page('partials/notif_edit.html', { deck_meta: repos.decks.getMeta(deckId) });
   return redirectBack(`/deck/${repos.decks.findName(deckId) ?? ''}`);
 }
 

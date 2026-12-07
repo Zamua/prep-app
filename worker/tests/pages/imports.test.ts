@@ -191,8 +191,7 @@ describe('the export ceiling', () => {
     ids: {},
     query: new URLSearchParams(),
     form: new URLSearchParams(),
-    htmx: false,
-    hxHeader: null,
+    inPlace: false,
     userAgent: null,
     cookies: {},
     now: '2026-03-14T15:00:00+00:00',
@@ -208,8 +207,8 @@ describe('the export ceiling', () => {
 
   it('exports a deck at the cap, and the CSV writer has no ceiling at all', async () => {
     const c = stocked('exactly', MAX_EXPORT_QUESTIONS);
-    expect(deckExportPrepdeck(c.repos, request('exactly'), { zip: new FflateZip() })).toMatchObject({ status: 200 });
+    expect(deckExportPrepdeck(c.repos, request('exactly'), { zip: new FflateZip() })).toMatchObject({ file: { kind: 'prepdeck' } });
     // One row at a time out of the repository, so nothing bounds it.
-    expect(deckExportCsv(c.repos, request('exactly'))).toMatchObject({ status: 200 });
+    expect(deckExportCsv(c.repos, request('exactly'))).toMatchObject({ file: { kind: 'csv' } });
   });
 });

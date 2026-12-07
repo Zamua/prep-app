@@ -22,7 +22,7 @@ import { AppError, badRequest, notFound, type Problem } from '../errors.js';
 import { requireFundedWorkflow } from '../agent/funding.js';
 import { planStartInput, triviaStartInput } from '../jobs/startInput.js';
 import { agentAvailable } from '../pageContext.js';
-import { empty, page, redirect, redirectBack, idParam, type PageRequest, type PageResult } from '../pageResult.js';
+import { empty, file, page, redirect, redirectBack, idParam, type PageRequest, type PageResult, type View } from '../pageResult.js';
 import { NotAnApkg, RunnerUnavailable, ZipEntryTooLarge, type ApkgReader, type ApkgWriter, type Random, type UserRepos, type WorkflowRunner, type ZipCodec } from '../ports.js';
 import { parseQuestionForm, questionFormFromEntity } from './questionForm.js';
 import { RETENTION_PRESETS, parseFloatLiteral } from '../settings/srs.js';
@@ -203,7 +203,7 @@ export function deckUpdateTopic(repos: UserRepos, req: PageRequest): PageResult 
   }
   repos.decks.updateContextPrompt(name, cleaned);
   // The popover closes itself; there is nothing to swap.
-  if (req.htmx) return empty();
+  if (req.inPlace) return empty();
   return redirect(`/deck/${name}`);
 }
 
@@ -236,18 +236,12 @@ function exportRefusal(repos: UserRepos, name: string, id: number): PageResult {
   return page('deck_export.html', { deck_name: name, deck_type: repos.decks.getType(id) ?? 'srs', error: EXPORT_TOO_LARGE }, 'too_large');
 }
 
-const download = (bytes: Uint8Array, contentType: string, filename: string): PageResult => ({
-  bytes,
-  status: 200,
-  headers: { 'content-type': contentType, 'content-disposition': `attachment; filename="${filename}"`, 'cache-control': 'no-store' },
-});
-
 export function deckExportPrepdeck(repos: UserRepos, req: PageRequest, deps: { zip: ZipCodec }): PageResult {
   const name = req.params['name']!;
   const id = deckId(repos, name);
   if (repos.questions.countInDeck(id) > MAX_EXPORT_QUESTIONS) return exportRefusal(repos, name, id);
   const bytes = deckToPrepdeck(repos, id, deps.zip, req.now.replace('+00:00', 'Z'));
-  return download(bytes, 'application/zip', `${name}.prepdeck`);
+  return file(name, 'prepdeck', bytes);
 }
 
 export async function deckExportApkg(repos: UserRepos, req: PageRequest, deps: { apkg: ApkgWriter; subject: string }): Promise<PageResult> {
@@ -257,17 +251,17 @@ export async function deckExportApkg(repos: UserRepos, req: PageRequest, deps: {
   if (questions.length > MAX_EXPORT_QUESTIONS) return exportRefusal(repos, name, id);
   const nowMs = parseIso(req.now).getTime();
   const { col, notes, cards } = buildApkg(name, questions, deps.subject, nowMs, req.now.slice(0, 10));
-  return download(await deps.apkg.build(col, notes, cards), 'application/octet-stream', `${name}.apkg`);
+  return file(name, 'apkg', await deps.apkg.build(col, notes, cards));
 }
 
 // ---- the three importers ---------------------------------------------------
 
 /** Every importer page takes the same three keys and nothing else. */
-const importPage = (template: string, outcome: unknown, error: string | null, problem?: Problem): PageResult => page(template, { outcome, error }, problem);
+const importPage = (template: View, outcome: unknown, error: string | null, problem?: Problem): PageResult => page(template, { outcome, error }, problem);
 
 /** The deck name a form posted, or the page re-rendered with why it is not
  * usable: an importer never leaves the user on an error page. */
-function importDeckName(template: string, raw: string): { name: string } | { refusal: PageResult } {
+function importDeckName(template: View, raw: string): { name: string } | { refusal: PageResult } {
   try {
     return { name: validateDeckName(raw) };
   } catch (e) {
@@ -334,20 +328,11 @@ export async function deckImportAnkiSubmit(repos: UserRepos, req: PageRequest, d
   return importPage(template, ankiNotesToDeck(repos, named.name, notes, { noteCap: MAX_IMPORT_ROWS }), null);
 }
 
-/** The hub's CSV button. `no-store`: a download taken right after adding a
- * card has to see the new row. */
+/** The hub's CSV button. */
 export function deckExportCsv(repos: UserRepos, req: PageRequest): PageResult {
   const name = req.params['name']!;
   const id = deckId(repos, name);
-  return {
-    text: deckToCsv(repos, id),
-    status: 200,
-    headers: {
-      'content-type': 'text/csv; charset=utf-8',
-      'content-disposition': `attachment; filename="${name}.csv"`,
-      'cache-control': 'no-store',
-    },
-  };
+  return file(name, 'csv', deckToCsv(repos, id));
 }
 
 function splitContext(repos: UserRepos, name: string, id: number, form: { new_name: string; new_topic: string; selected_ids: number[] }, error: string | null) {
@@ -393,7 +378,7 @@ export function deckPin(repos: UserRepos, req: PageRequest): PageResult {
   const id = deckId(repos, name);
   const pinned = req.form.get('pinned') === 'on';
   repos.decks.setPinned(id, pinned);
-  if (req.htmx) return page('partials/pin_form.html', { deck_name: name, pinned });
+  if (req.inPlace) return page('partials/pin_form.html', { deck_name: name, pinned });
   return redirectBack(`/deck/${name}`);
 }
 
@@ -465,8 +450,8 @@ function setSuspended(repos: UserRepos, req: PageRequest, suspended: boolean): P
   const q = repos.questions.get(qid);
   if (q === null) throw notFound(QUESTION_NOT_FOUND);
   repos.questions.setSuspended(qid, suspended);
-  // The htmx caller toggles the row's class itself; nothing to swap.
-  if (req.htmx) return empty();
+  // The in-place caller toggles the row's class itself; nothing to swap.
+  if (req.inPlace) return empty();
   return redirect(`/deck/${repos.decks.findName(q.deck_id) ?? ''}`);
 }
 
