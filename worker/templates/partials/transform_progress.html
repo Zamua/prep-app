@@ -17,6 +17,7 @@
    Inputs (set by the route):
      wid, scope, progress, deck_name, modification_diffs,
      deletion_decks, move_source_decks, deck_id_to_name #}
+{%- import "macros/skipped.html" as skipped -%}
 {%- set _status = progress.status or '' -%}
 {# Polls while the job runs. Transient `rejecting` counts as running, so
    the partial polls once more and lands on the terminal `rejected` /
@@ -254,6 +255,9 @@
         deleted {{ rdels|length }}.
       </p>
     {% endif %}
+
+    {# The plan carries the count from the review on, the result after it. #}
+    {{ skipped.skipped_note((progress.result and progress.result.dropped) or (progress.plan and progress.plan.dropped)) }}
 
     {# Action row depends on the workflow's status. #}
     <div class="study-actions transform-actions">

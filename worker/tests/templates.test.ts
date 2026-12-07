@@ -175,6 +175,28 @@ describe("the renderer", () => {
     expect(renderer.render("deck_export.html", { ...context, error: null })).not.toContain("form-error");
   });
 
+  it.each([
+    [undefined, null],
+    [1, "1 generated card was skipped because it was malformed."],
+    [2, "2 generated cards were skipped because they were malformed."],
+  ])("says when %s generated cards were skipped", (dropped, note) => {
+    const base = { ...baseContext({}), wid: "w1", deck_name: "capitals", desc: {} };
+    const plan = { notes: "", modifications: [], additions: [], deletions: [] };
+    const pages = [
+      renderer.render("partials/plan_progress.html", { ...base, progress: { status: "done", result: { added_ids: [1], dropped } } }),
+      ...[
+        { status: "awaiting_apply", plan: { ...plan, dropped } },
+        { status: "done", plan, result: { added_ids: [], dropped } },
+      ].map((progress) =>
+        renderer.render("partials/transform_progress.html", derive("partials/transform_progress.html", { ...base, scope: "deck", target_id: 1, progress, modification_diffs: [], deletion_decks: {}, move_source_decks: {}, deck_id_to_name: {} })),
+      ),
+    ];
+    for (const html of pages) {
+      if (note) expect(html.split(note)).toHaveLength(2);
+      else expect(html).not.toContain("skipped because");
+    }
+  });
+
   it("reads the derived groupings in the reorganize plan", () => {
     const context = derive("partials/transform_progress.html", {
       ...baseContext({}),
