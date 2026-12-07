@@ -37,6 +37,10 @@ describe('compose', () => {
       CLERK_WEBHOOK_SECRET: 'whsec_' + Buffer.from('signing').toString('base64'),
     };
 
+    it('refuses to compose a half-configured Clerk deploy', () => {
+      expect(() => compose(fakeEnv({ ...PROD, ...CLERK, CLERK_JWKS_URL: undefined }))).toThrow(/CLERK_JWKS_URL/);
+    });
+
     it('exists where real Clerk sign-in can both delete and hear the webhook', () => {
       expect(compose(fakeEnv({ ...PROD, ...CLERK })).accountDeleter).not.toBeNull();
     });

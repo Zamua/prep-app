@@ -10,7 +10,7 @@ import { page, redirect, redirectBack, idParam, type PageRequest, type PageResul
 import type { UserRepos, WorkflowRunner } from '../ports.js';
 import { asInt } from '../validation.js';
 import { triviaStartInput } from '../jobs/startInput.js';
-import { aiRegrade, gradeWithFallback, type Judge, type Verdict } from './grading.js';
+import { aiGrade, gradeWithFallback, type Judge, type Verdict } from './grading.js';
 
 export const DECK_NOT_FOUND = 'deck not found';
 export const QUESTION_NOT_FOUND = 'question not found';
@@ -222,7 +222,7 @@ export async function triviaSessionRegrade(req: PageRequest, deps: TriviaDeps): 
   if (q === null || q.deck_id !== id) throw notFound(NOT_IN_DECK);
 
   const answer = req.form.get('answer') ?? '';
-  const verdict = await aiRegrade(deps.judge, { prompt: q.prompt, expected: q.answer, given: answer, currentRegex: q.answer_regex });
+  const verdict = await aiGrade(deps.judge, { prompt: q.prompt, expected: q.answer, given: answer, currentRegex: q.answer_regex });
   repos.trivia.setLastCorrectness(q.id, verdict.correct);
   const regexUpdated = verdict.regex_update ? repos.questions.setAnswerRegex(q.id, verdict.regex_update, q.answer_regex) : false;
 
@@ -272,7 +272,7 @@ export async function triviaCardRegrade(req: PageRequest, deps: TriviaDeps): Pro
   const { repos } = deps;
   const { q, deckName } = cardAndDeck(repos, req);
   const answer = req.form.get('answer') ?? '';
-  const verdict = await aiRegrade(deps.judge, { prompt: q.prompt, expected: q.answer, given: answer, currentRegex: q.answer_regex });
+  const verdict = await aiGrade(deps.judge, { prompt: q.prompt, expected: q.answer, given: answer, currentRegex: q.answer_regex });
   // Only the verdict column moves: the card keeps its place in the queue.
   repos.trivia.setLastCorrectness(q.id, verdict.correct);
   const regexUpdated = verdict.regex_update ? repos.questions.setAnswerRegex(q.id, verdict.regex_update, q.answer_regex) : false;
