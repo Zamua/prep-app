@@ -87,6 +87,25 @@ describe('compose', () => {
     expect(await c.identity.identify(req('/', { headers: IDENTIFIED }))).toBeNull();
   });
 
+  it('swaps in nothing of the harness outside test mode, even on a test host', () => {
+    const c = compose(fakeEnv({ PREP_ENV: 'staging', PREP_TEST_MODE: undefined, PREP_TEST_NO_PERIODIC: '1' }));
+    expect([c.identity.name, c.authProvider, c.periodicWork]).toEqual(['none', 'clerk', true]);
+    expect(c.fuzz).not.toBe(false);
+    expect(Object.keys(c.jobGraphs).sort()).toEqual(['GradeAnswer', 'PlanGenerate', 'Transform', 'TriviaGenerate']);
+    const before = c.randoms;
+    c.resetRandom();
+    expect(c.randoms).toBe(before);
+  });
+
+  it('swaps in the harness ports in test mode', () => {
+    const c = compose(fakeEnv({ PREP_ENV: 'staging', PREP_TEST_MODE: '1', PREP_TEST_NO_PERIODIC: '1' }));
+    expect([c.identity.name, c.authProvider, c.periodicWork, c.fuzz]).toEqual(['tailscale', 'tailscale', false, false]);
+    expect(Object.keys(c.jobGraphs).length).toBeGreaterThan(4);
+    const first = c.randoms.tokens.bytes(8);
+    c.resetRandom();
+    expect(c.randoms.tokens.bytes(8)).toEqual(first);
+  });
+
   it('pins the clock and the build token from the env', () => {
     const c = compose(fakeEnv());
     expect(c.clock.now().toISOString()).toBe('2026-03-14T15:00:00.000Z');
