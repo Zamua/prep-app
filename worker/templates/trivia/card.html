@@ -25,7 +25,7 @@
   {% if session_total %}
     <span class="card-id">{{ session_position }} of {{ session_total }}</span>
   {% else %}
-    <span class="card-id">№ {{ q.id }}</span>
+    <span class="card-id">№ {{ q.id|shown_number }}</span>
   {% endif %}
 {% endcall %}
 

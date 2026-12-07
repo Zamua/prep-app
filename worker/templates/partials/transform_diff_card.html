@@ -5,7 +5,7 @@
    dict). Used by transform.html for both single-deck and reorganize
    scopes — the per-deck grouping wraps this partial. #}
 <li class="transform-diff-card">
-  <p class="transform-diff-header">№ {{ d.question_id }}</p>
+  <p class="transform-diff-header">№ {{ d.question_id|shown_number }}</p>
   {% set fields = [
     ['prompt', 'Prompt'],
     ['answer', 'Answer'],

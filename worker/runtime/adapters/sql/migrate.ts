@@ -2,6 +2,7 @@
 // re-runnable (IF NOT EXISTS, column checks) and the version is written
 // last, so a step that fails mid-way replays on the next activation.
 import { AUTOINCREMENT_TABLES, DECK_COUNTS, DIRECTORY_SCHEMA, JOB_SCHEMA, LIMITER_SCHEMA, READ_INDEXES, USER_SCHEMA } from './schema.js';
+import { ID_BLOCK } from '../../../domain/ids.js';
 import { Db, writeStatement, type Sql, type SqlValue } from './storage.js';
 
 export interface Migration {
@@ -127,7 +128,7 @@ export function migrate(sql: Sql, migrations: readonly Migration[]): number {
   return version;
 }
 
-export const ID_BLOCK = 2 ** 32;
+export { ID_BLOCK };
 
 /**
  * Seeds every autoincrement counter to the start of the cell's id block so

@@ -2,6 +2,7 @@
 // ships. Each is a small formatting decision the pages depend on, so the
 // definitions live here rather than being inlined per template.
 import nunjucks from "nunjucks/browser/nunjucks-slim.js";
+import { shownNumber } from "../../../domain/ids.js";
 import type { Clock } from "../../../app/ports";
 import { markdownHTML } from "../../../domain/markdown";
 
@@ -325,6 +326,7 @@ export function registerFilters(env: FilterEnv, { clock, root }: FilterOptions):
   );
   env.addGlobal("items", items);
 
+  env.addFilter("shown_number", shownNumber);
   env.addFilter("format", (fmt: unknown, ...args: unknown[]) => {
     const plain = args.filter((a) => !isKwargs(a));
     return printf(String(fmt), plain.length === 1 ? plain[0] : plain);
