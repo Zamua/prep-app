@@ -119,6 +119,8 @@ worker/
 │                          run-node.sh
 └── wrangler.{dev,staging,prod}.jsonc    deploy contracts, public values only
 
+e2e/                       Playwright pass over a deployed test target
+
 static/                    BUILD INPUT for the worker, not a served tree
 ├── css/                   index.css entry + @layer + components/
 ├── js/                    the client modules (study, dashboard, offline, …)
@@ -627,11 +629,22 @@ make build       # templates, icons, service worker, domain twins, dist/assets
 make typecheck   # tsc over the worker and its tests
 make test        # vitest
 make smoke BASE_URL=https://host  # deployed public contract
+make e2e BASE_URL=https://host CLERK_SECRET_FILE=path  # signed-in browser pass
 make ci          # typecheck + test
 make dev         # build, deploy and start a local celld node on :8791
 make dev-stop
 make llm-stub    # the canned LLM a local node calls for AI flows
 ```
+
+**`make e2e`** (`e2e/`, its own package) drives one signed-in user through
+a deploy in headless Chromium: authoring, all four card types in a study
+session, deck paging, suspend, `.apkg` export and import, notify prefs. It
+fails on any CSP violation, page error, app 4xx/5xx or bounce to sign-in,
+and uses no AI. It writes data, so it refuses the production hosts, any
+secret but `sk_test_`, and any target serving a live publishable key. The
+user it creates is deleted in a `finally`, and each run first sweeps users a
+killed run left. Sign-in is a one-time ticket through ClerkJS with a testing
+token. Do not add retries: an intermittent failure here is a finding.
 
 `worker/build/` and `worker/dist/` are generated and never committed.
 Each step in `build.mjs` is a function so `tests/build.test.ts` can run
