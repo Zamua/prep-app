@@ -120,19 +120,20 @@ export function buildTransformViewCtx(repos: UserRepos, opts: { scope: string; t
   }
 
   const deckForQid = (qid: unknown): string => {
-    const q = repos.questions.get(Number(qid));
+    const id = asInt(qid);
+    const q = id === null ? null : repos.questions.get(id);
     return q === null ? '' : (deckIdToName[String(q.deck_id)] ?? '');
   };
 
   const modificationDiffs: ModificationDiff[] = [];
   for (const raw of asArray(plan['modifications'])) {
     const m = asRecord(raw);
-    const qid = m['question_id'];
+    const qid = asInt(m['question_id']);
     if (!qid) continue;
-    const old = repos.questions.get(Number(qid));
+    const old = repos.questions.get(qid);
     if (old === null) continue;
     modificationDiffs.push({
-      question_id: Number(qid),
+      question_id: qid,
       deck_name: deckIdToName[String(old.deck_id)] ?? '',
       old: oldFields(old),
       new: newFields(m, old),

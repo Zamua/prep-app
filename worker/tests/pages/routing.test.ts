@@ -41,6 +41,9 @@ describe('the page route table', () => {
 
   it('matches an id parameter only on digits, so anything else is a 404 at the edge', async () => {
     expect(matchRoute(pageRoutes, 'GET', '/trivia/10')?.params).toEqual({ question_id: '10' });
+    // The handler reads the id parsed, never the string.
+    expect(matchRoute(pageRoutes, 'GET', '/trivia/10')?.ids).toEqual({ question_id: 10 });
+    expect(matchRoute(pageRoutes, 'GET', '/deck/x')?.ids).toEqual({});
     for (const path of ['/trivia/abc', '/trivia/1e3', '/trivia/-1', '/trivia/1234567890123456', '/question/x/edit']) {
       expect(matchRoute(pageRoutes, 'GET', path), path).toBeNull();
     }

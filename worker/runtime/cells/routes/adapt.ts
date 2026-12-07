@@ -38,6 +38,7 @@ export async function pageRequestOf(req: CellRequest, parsed?: { form: URLSearch
   const hxHeader = req.request.headers.get('hx-request');
   return {
     params: req.params,
+    ids: req.ids,
     query: req.url.searchParams,
     form: parsed ? parsed.form : await formOf(req.request),
     htmx: hxHeader === 'true',

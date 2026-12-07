@@ -55,6 +55,8 @@ export interface CellRequest {
   request: Request;
   url: URL;
   params: Record<string, string>;
+  /** The `{name:int}` parameters as numbers, already checked for digits. */
+  ids: Record<string, number>;
   identity: CellIdentity;
   repos: UserRepos;
   clock: Clock;
@@ -109,27 +111,35 @@ export class TokenRequired extends Error {}
 
 /** `{name}` takes any segment; `{name:int}` only a row id, so a handler
  * reading it gets digits and anything else is a 404 at the edge. */
-function compile(pattern: string): { names: string[]; re: RegExp } {
+function compile(pattern: string): { names: string[]; ints: Set<string>; re: RegExp } {
   const names: string[] = [];
+  const ints = new Set<string>();
   const src = pattern
     .split('/')
     .map((seg) => {
       const m = /^\{([A-Za-z_][A-Za-z0-9_]*)(:int)?\}$/.exec(seg);
       if (!m) return seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       names.push(m[1]!);
+      if (m[2]) ints.add(m[1]!);
       return m[2] ? '(\\d{1,15})' : '([^/]+)';
     })
     .join('/');
-  return { names, re: new RegExp(`^${src}$`) };
+  return { names, ints, re: new RegExp(`^${src}$`) };
 }
 
 /** The pattern without its parameter types: the metrics label and the
  * documented path. */
 export const routeTemplate = (route: Route): string => route.pattern.replace(/\{([A-Za-z_][A-Za-z0-9_]*):int\}/g, '{$1}');
 
-const compiled = new WeakMap<Route, { names: string[]; re: RegExp }>();
+const compiled = new WeakMap<Route, { names: string[]; ints: Set<string>; re: RegExp }>();
 
-export function matchRoute(routes: readonly Route[], method: string, pathname: string): { route: Route; params: Record<string, string> } | null {
+export interface RouteMatch {
+  route: Route;
+  params: Record<string, string>;
+  ids: Record<string, number>;
+}
+
+export function matchRoute(routes: readonly Route[], method: string, pathname: string): RouteMatch | null {
   for (const route of routes) {
     if (route.method !== method) continue;
     let c = compiled.get(route);
@@ -140,10 +150,13 @@ export function matchRoute(routes: readonly Route[], method: string, pathname: s
     const m = c.re.exec(pathname);
     if (!m) continue;
     const params: Record<string, string> = {};
+    const ids: Record<string, number> = {};
     c.names.forEach((name, i) => {
       params[name] = decodeURIComponent(m[i + 1]!);
+      // At most 15 digits, so always a safe integer.
+      if (c.ints.has(name)) ids[name] = Number(params[name]);
     });
-    return { route, params };
+    return { route, params, ids };
   }
   return null;
 }

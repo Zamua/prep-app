@@ -91,6 +91,7 @@ describe('the connect flow', () => {
 
   const request = (cookies: Record<string, string>, query = 'code=the-code'): PageRequest => ({
     params: {},
+    ids: {},
     query: new URLSearchParams(query),
     form: new URLSearchParams(),
     htmx: false,

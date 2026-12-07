@@ -6,7 +6,7 @@ import { DurationError, parseUntil } from '../durations.js';
 import type { Question } from '../entities.js';
 import { badRequest, notFound } from '../errors.js';
 import { CHAT_PROVIDERS, DEFAULT_PROVIDER, buildMessage, providerUrls, quoteAll } from '../study/handoff.js';
-import { page, redirect, redirectBack, type PageRequest, type PageResult } from '../pageResult.js';
+import { page, redirect, redirectBack, idParam, type PageRequest, type PageResult } from '../pageResult.js';
 import type { UserRepos, WorkflowRunner } from '../ports.js';
 import { asInt } from '../validation.js';
 import { triviaStartInput } from '../jobs/startInput.js';
@@ -243,7 +243,7 @@ export async function triviaSessionRegrade(req: PageRequest, deps: TriviaDeps): 
 // ---- one card, outside a session -------------------------------------------
 
 function cardAndDeck(repos: UserRepos, req: PageRequest): { q: Question; deckName: string } {
-  const q = repos.questions.get(Number(req.params['question_id']));
+  const q = repos.questions.get(idParam(req, 'question_id'));
   if (q === null) throw notFound(QUESTION_NOT_FOUND);
   return { q, deckName: repos.decks.findName(q.deck_id) ?? '' };
 }
@@ -310,14 +310,14 @@ function until(req: PageRequest, preset?: string): string {
 }
 
 export function triviaDeckMute(req: PageRequest, deps: TriviaDeps): PageResult {
-  const id = Number(req.params['deck_id']);
+  const id = idParam(req, 'deck_id');
   const at = until(req);
   if (!deps.repos.decks.muteNotificationsUntil(id, at)) throw notFound(DECK_NOT_FOUND);
   return redirect('/');
 }
 
 export function triviaDeckUnmute(req: PageRequest, deps: TriviaDeps): PageResult {
-  const id = Number(req.params['deck_id']);
+  const id = idParam(req, 'deck_id');
   if (!deps.repos.decks.muteNotificationsUntil(id, null)) throw notFound(DECK_NOT_FOUND);
   return redirect('/');
 }
@@ -330,7 +330,7 @@ function notifEdit(req: PageRequest, repos: UserRepos, deckId: number): PageResu
 }
 
 export function triviaDeckNotifications(req: PageRequest, deps: TriviaDeps, setEnabled: (deckId: number, enabled: boolean) => boolean): PageResult {
-  const id = Number(req.params['deck_id']);
+  const id = idParam(req, 'deck_id');
   if (!setEnabled(id, req.form.get('enabled') === 'on')) throw notFound(TRIVIA_DECK_NOT_FOUND);
   return notifEdit(req, deps.repos, id);
 }
@@ -340,7 +340,7 @@ export function triviaDeckInterval(req: PageRequest, deps: TriviaDeps): PageResu
   if (minutes === null) throw badRequest('interval must be an integer (minutes)');
   const { min, max } = TRIVIA_INTERVAL_MINUTES;
   if (!inBounds(minutes, TRIVIA_INTERVAL_MINUTES)) throw badRequest(`interval must be between ${min} and ${max} minutes`);
-  const id = Number(req.params['deck_id']);
+  const id = idParam(req, 'deck_id');
   if (!deps.repos.decks.setNotificationInterval(id, minutes)) throw notFound(TRIVIA_DECK_NOT_FOUND);
   return notifEdit(req, deps.repos, id);
 }
@@ -350,7 +350,7 @@ export function triviaDeckSessionSize(req: PageRequest, deps: TriviaDeps): PageR
   if (size === null) throw badRequest('session size must be an integer');
   const { min, max } = TRIVIA_SESSION_SIZE;
   if (!inBounds(size, TRIVIA_SESSION_SIZE)) throw badRequest(`session size must be between ${min} and ${max} cards`);
-  const id = Number(req.params['deck_id']);
+  const id = idParam(req, 'deck_id');
   if (!deps.repos.decks.setTriviaSessionSize(id, size)) throw notFound(TRIVIA_DECK_NOT_FOUND);
   return notifEdit(req, deps.repos, id);
 }

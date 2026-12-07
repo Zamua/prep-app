@@ -162,7 +162,7 @@ export class UserCell extends DurableObject<Env> implements UserCellRpc, seedCel
 
     let handled: Handled;
     try {
-      handled = await match.route.handler({ request, url, params: match.params, identity, repos, clock, ports: this.ports(request, identity.subject, repos) });
+      handled = await match.route.handler({ request, url, params: match.params, ids: match.ids, identity, repos, clock, ports: this.ports(request, identity.subject, repos) });
     } catch (e) {
       if (e instanceof RowCapReached) return capRefusal(e, request, (status, detail) => errorPage(c.renderer, c.buildToken, status, request, detail));
       if (e instanceof SignInRequired || e instanceof TokenRequired) return gateRefusal(e, request);
