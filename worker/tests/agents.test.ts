@@ -91,6 +91,13 @@ describe('the shared tier is configured or it is off', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  it('is off, silently, when switched off with its secrets still bound', () => {
+    const warn = vi.fn();
+    expect(freeTierConfig({ ...FREE_ENV, PREP_FREE_INFERENCE_DISABLED: '1' }, { warn })).toBeNull();
+    expect(freeTierConfig({ ...FREE_ENV, PREP_FREE_INFERENCE_DISABLED: '0' }, { warn })).not.toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('is off, loudly, when it is half-configured', () => {
     const warn = vi.fn();
     expect(freeTierConfig({ PREP_FREE_INFERENCE_BASE_URL: 'https://x/v1', PREP_FREE_INFERENCE_MODEL: 'm' }, { warn })).toBeNull();

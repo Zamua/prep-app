@@ -43,6 +43,9 @@
     </span>
   </label>
 
+  {% if not agent_available %}
+  <p class="form-hint">AI planning needs your own API key. <a href="{{ root }}/settings/agent">Add one</a> to have prep plan and generate cards; until then the deck starts empty.</p>
+  {% endif %}
   <div class="study-actions deck-new-actions">
     {% if agent_available %}
       <button type="submit" name="action" value="plan" class="btn btn-primary">

@@ -340,8 +340,10 @@
   <section class="empty-state">
     <p class="empty-headline"><em>No cards yet.</em></p>
     <p class="empty-sub">
-      {% if deck_type == 'trivia' %}
+      {% if deck_type == 'trivia' and agent_available %}
         Cards arrive on the next scheduler tick — the AI generates a fresh batch from the deck's topic prompt.
+      {% elif deck_type == 'trivia' %}
+        Add a question by hand, or <a href="{{ root }}/settings/agent">add your own API key</a> to have batches generated from the deck's topic.
       {% elif agent_available %}
         Use the box above to describe the first batch you'd like, or add a card by hand.
       {% else %}

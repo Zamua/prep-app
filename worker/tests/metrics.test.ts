@@ -209,30 +209,41 @@ describe('the route label', () => {
 });
 
 describe('GET /metrics', () => {
-  it('answers the exposition, uncached, and refuses another method', () => {
+  const SCRAPE = { PREP_METRICS_TOKEN: 'scrape-token' };
+  const bearer = { authorization: 'Bearer scrape-token' };
+
+  it('answers the exposition to the scrape token, uncached, and refuses another method', () => {
     const url = new URL('https://prep.example.test/metrics');
-    const response = serveMetrics(new Request(url), url)!;
+    const response = serveMetrics(new Request(url, { headers: bearer }), url, SCRAPE)!;
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe(METRICS_CONTENT_TYPE);
     expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(serveMetrics(new Request(url, { method: 'POST' }), url)!.status).toBe(405);
+    expect(serveMetrics(new Request(url, { method: 'POST', headers: bearer }), url, SCRAPE)!.status).toBe(405);
     const other = new URL('https://prep.example.test/healthz');
-    expect(serveMetrics(new Request(other), other)).toBeNull();
+    expect(serveMetrics(new Request(other), other, SCRAPE)).toBeNull();
+  });
+
+  it('refuses a scrape without the token, and is not served on a deploy without one', () => {
+    const url = new URL('https://prep.example.test/metrics');
+    expect(serveMetrics(new Request(url), url, SCRAPE)!.status).toBe(401);
+    expect(serveMetrics(new Request(url, { headers: { authorization: 'Bearer wrong' } }), url, SCRAPE)!.status).toBe(401);
+    expect(serveMetrics(new Request(url, { headers: bearer }), url, {})!.status).toBe(404);
+    expect(serveMetrics(new Request(url, { headers: { authorization: 'Bearer ' } }), url, { PREP_METRICS_TOKEN: ' ' })!.status).toBe(404);
   });
 
   it('records a request under the template it matched and the status it answered', async () => {
-    const env = fakeEnv();
+    const env = fakeEnv(SCRAPE);
     await worker.fetch(req('/privacy'), env);
     await worker.fetch(req('/nope-not-a-route'), env);
-    const body = await (await worker.fetch(req('/metrics'), env)).text();
+    const body = await (await worker.fetch(req('/metrics', { headers: bearer }), env)).text();
     expect(body).toContain('prep_http_request_duration_seconds_count{method="GET",route="/privacy",status="200"} 1.0');
     expect(body).toContain(`prep_http_request_duration_seconds_count{method="GET",route="${UNMATCHED}",status="404"} 1.0`);
   });
 
   it('does not count the scrape', async () => {
-    const env = fakeEnv();
-    await worker.fetch(req('/metrics'), env);
-    await worker.fetch(req('/metrics'), env);
+    const env = fakeEnv(SCRAPE);
+    await worker.fetch(req('/metrics', { headers: bearer }), env);
+    await worker.fetch(req('/metrics', { headers: bearer }), env);
     expect(renderMetrics()).not.toContain('route="/metrics"');
   });
 

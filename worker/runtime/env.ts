@@ -16,6 +16,8 @@ export interface SecretVars {
   PREP_KEY_ENCRYPTION_SECRET?: string;
   PREP_VAPID_PRIVATE_KEY?: string;
   PREP_FREE_INFERENCE_API_KEY?: string;
+  /** Bearer for `/metrics`; unset, the path is not served. */
+  PREP_METRICS_TOKEN?: string;
   /** JSON object merged into every shared-tier request body; a deploy knob
    * for endpoint-specific switches, never the conversation or the cap. */
   PREP_FREE_INFERENCE_EXTRA_BODY?: string;
@@ -25,6 +27,8 @@ export interface SecretVars {
 export interface PublicServiceVars {
   PREP_FREE_INFERENCE_BASE_URL?: string;
   PREP_FREE_INFERENCE_MODEL?: string;
+  /** '1' switches the shared tier off while its secrets stay bound. */
+  PREP_FREE_INFERENCE_DISABLED?: string;
   PREP_VAPID_PUBLIC_KEY?: string;
   PREP_VAPID_SUB?: string;
   /** Which ingress header names the client IP; `x-forwarded-for-last` reads the last entry. */

@@ -37,7 +37,7 @@ export const DECK_NOT_FOUND = 'deck not found';
 export const QUESTION_NOT_FOUND = 'question not found';
 
 export const NO_FUNDING =
-  'AI is not configured. Add a personal API key on /settings/agent, or ask the deploy admin to configure a shared tier.';
+  'AI needs your own API key. Add one on /settings/agent to use this feature.';
 
 export interface DeckDeps {
   freeTierConfigured: boolean;
