@@ -116,6 +116,14 @@ describe("the renderer", () => {
     expect(makeRenderer().render("privacy.html", baseContext({ user: null }))).toContain('href="/static/css/vce11d0000000/index.css"');
   });
 
+  // Offline sync keys on this: a page with it asks the server for a snapshot.
+  it("marks the body only when the render has an account, a guest included", () => {
+    const body = (user: unknown) => /<body[^>]*>/.exec(makeRenderer().render("privacy.html", { user }))![0];
+    expect(body(null)).not.toContain("data-account");
+    expect(body({ login: "anon:ab", is_anonymous: true })).toContain("data-account");
+    expect(body({ login: "a@example.com", display_name: "A" })).toContain("data-account");
+  });
+
   it("keeps the offline shell standalone and build-pinned", () => {
     const html = makeRenderer("/prep").render("offline.html", {
       build: "abc1234",

@@ -717,9 +717,7 @@ export async function wipeLegacyGuestData() {
   return true;
 }
 
-// Entry point for app.js on online pages. The legacy wipe goes FIRST,
-// ahead of the flush: a device still holding that data would
-// otherwise flush it into whichever account just signed in. Then
+// One pass for the account this page was rendered for:
 // flush (a no-op while the outbox is empty), then refresh the
 // snapshot -- forced after any flush that MOVED items, acked or
 // rejected: acked reviews need the server's FSRS truth pulled down,
@@ -730,38 +728,40 @@ export async function wipeLegacyGuestData() {
 // refresh is what delivers them back as real snapshot cards. If the
 // owner guard tripped anywhere in the chain, surface the
 // confirm-then-wipe dialog (never silent, never automatic).
-// Fire-and-forget: must never throw into the page, and must never
-// block page behaviors.
-export function init() {
+async function syncAccount() {
+  const result = await flushOutbox();
+  const bits = [];
+  if (result && result.created) {
+    bits.push(
+      result.created === 1 ? "1 offline card added" : result.created + " offline cards added"
+    );
+  }
+  if (result && result.flushed) {
+    bits.push(
+      result.flushed === 1
+        ? "1 offline review synced"
+        : result.flushed + " offline reviews synced"
+    );
+  }
+  if (bits.length) showToast(bits.join(", "));
+  await refreshSnapshot({
+    force: Boolean(
+      result && (result.flushed || result.created || result.rejected || result.rejectedCards)
+    ),
+  });
+  await maybeConfirmOwnerConflict();
+}
+
+// Entry point for app.js on online pages. The legacy wipe goes FIRST,
+// ahead of the flush: a device still holding that data would
+// otherwise flush it into whichever account just signed in. A page
+// rendered with no account stops there, since the server would refuse
+// each request. Fire-and-forget: must never throw into the page.
+export async function init({hasAccount}) {
   try {
-    wipeLegacyGuestData()
-      .then(() => flushOutbox())
-      .then((result) => {
-        const bits = [];
-        if (result && result.created) {
-          bits.push(
-            result.created === 1 ? "1 offline card added" : result.created + " offline cards added"
-          );
-        }
-        if (result && result.flushed) {
-          bits.push(
-            result.flushed === 1
-              ? "1 offline review synced"
-              : result.flushed + " offline reviews synced"
-          );
-        }
-        if (bits.length) showToast(bits.join(", "));
-        return refreshSnapshot({
-          force: Boolean(
-            result && (result.flushed || result.created || result.rejected || result.rejectedCards)
-          ),
-        });
-      })
-      .then(() => maybeConfirmOwnerConflict())
-      .catch((e) => {
-        console.warn("offline sync failed:", e);
-      });
+    await wipeLegacyGuestData();
+    if (hasAccount) await syncAccount();
   } catch (e) {
-    console.warn("offline sync init failed:", e);
+    console.warn("offline sync failed:", e);
   }
 }
