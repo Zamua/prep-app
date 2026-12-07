@@ -5,6 +5,7 @@
 //   author -> {card}
 // A 200 body carries exactly one outcome key; a non-2xx body is
 // {error: {code, message}}.
+import { isChoiceType, isTypedAnswer } from '../../domain/cards.js';
 import { grade, GradingError, UnsupportedQuestionType } from '../../domain/grading/index.js';
 import { AnswerJsonError } from '../../domain/grading/answerJson.js';
 import { deviceLabelFromUa } from '../../domain/study/device.js';
@@ -18,9 +19,6 @@ import { requireFundedWorkflow } from '../agent/funding.js';
 import { buildMessage, DEFAULT_PROVIDER, providerLabels, providerUrls } from './handoff.js';
 import type { AuthorBody, BeginBody, DraftBody, SnoozeBody, SubmitBody, VersionBody } from './requests.js';
 
-// Free-text types have no deterministic grader: they go to the judge
-// when an agent is configured, else to self-grade.
-const FREE_TEXT: readonly string[] = ['code', 'short'];
 const INBOX_DECK = 'inbox';
 
 export interface StudyDeps {
@@ -80,7 +78,7 @@ export function revealedPayload(q: Question): Record<string, unknown> {
 
 /** Chosen and correct option lists for mcq/multi, empty for every other type. */
 function pickedCorrect(q: Question, userAnswer: string, idk: boolean): [string[], string[]] {
-  if (q.type !== 'mcq' && q.type !== 'multi') return [[], []];
+  if (!isChoiceType(q.type)) return [[], []];
   const blank = idk || !userAnswer;
   let picked: unknown;
   let correct: unknown;
@@ -215,7 +213,9 @@ async function submit(
 
   const userAnswer = idk ? '' : body.answer;
 
-  if (FREE_TEXT.includes(q.type) && !idk) {
+  // A typed answer has no deterministic grader: it goes to the judge when
+  // an agent is configured, else to self-grade.
+  if (isTypedAnswer(q.type) && !idk) {
     const selfGrade = (current: Record<string, unknown> | null): ApiResult => json({ selfGrade: true, answer: userAnswer, card: revealedPayload(q), session: current });
     if (!deps.agentAvailable) return selfGrade(session);
     const key = at !== null ? `${at.s.id}v${at.version}` : null;

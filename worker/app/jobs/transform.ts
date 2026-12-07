@@ -6,6 +6,7 @@
 // A JobCell holds the agent and no repositories, so the snapshot travels in
 // the job input, which also pins what the user reviewed to what the model
 // was shown.
+import { OPTIONAL_FIELDS, pickOptional } from '../../domain/cards.js';
 import type { NewQuestion, Question, QuestionType } from '../entities.js';
 import type { TransformJobInput, UserRepos } from '../ports.js';
 import {
@@ -257,15 +258,11 @@ export function mergeModification(existing: Question, m: CardModification): NewQ
   const answer = Array.isArray(m.answer) ? (m.answer.length ? m.answer : existing.answer) : m.answer || existing.answer;
   return {
     type: (m.type || existing.type) as QuestionType,
-    topic: m.topic ?? null,
     prompt: m.prompt || existing.prompt,
     choices: m.choices ?? null,
     answer,
+    ...pickOptional(OPTIONAL_FIELDS, (f) => m[f] ?? null),
     rubric: m.rubric || null,
-    skeleton: m.skeleton ?? null,
-    language: m.language ?? null,
-    explanation: m.explanation ?? null,
-    answer_regex: m.answer_regex ?? null,
   };
 }
 

@@ -1,6 +1,7 @@
 // Anki `.apkg` export. Every prep question flattens to one Basic note with a
 // Front and a Back field, and one never-studied card. The sqlite and the zip are the `ApkgWriter` port's job;
 // this half only shapes the rows.
+import { isChoiceType } from '../../domain/cards.js';
 import { sha1Hex } from '../../domain/sha1.js';
 import type { Question } from '../entities.js';
 import type { ApkgCard, ApkgCollection, ApkgNoteRow } from '../ports.js';
@@ -20,7 +21,7 @@ export function fieldChecksum(sortField: string): number {
  * sections are marked up rather than laid out with newlines. */
 export function buildQuestionBody(q: Question): [front: string, back: string] {
   let front = q.prompt;
-  if (q.choices && q.choices.length && (q.type === 'mcq' || q.type === 'multi')) {
+  if (q.choices && q.choices.length && isChoiceType(q.type)) {
     front = front + '<br><br>' + q.choices.map((c) => `• ${c}`).join('<br>');
   }
 

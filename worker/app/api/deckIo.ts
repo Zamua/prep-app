@@ -1,6 +1,7 @@
 // CSV import/export for decks. One CSV per deck; trivia decks carry a
 // `# key: value` preamble above the header so the importer can rebuild the
 // deck shape.
+import { OPTIONAL_FIELDS, pickOptional } from '../../domain/cards.js';
 import { asQuestionType, CARD_FIELDS, type NewQuestion, type Question } from '../entities.js';
 import type { DeckRepo, QuestionRepo, TriviaRepo } from '../ports.js';
 import { rowCapMessage } from '../decks/importLimits.js';
@@ -181,15 +182,10 @@ export function csvToDeck(
       .filter(Boolean);
     const question: NewQuestion = {
       type,
-      topic: cell(row, 'topic') || null,
       prompt,
       answer,
       choices: choices.length ? choices : null,
-      rubric: cell(row, 'rubric') || null,
-      skeleton: cell(row, 'skeleton') || null,
-      language: cell(row, 'language') || null,
-      answer_regex: cell(row, 'answer_regex') || null,
-      explanation: cell(row, 'explanation') || null,
+      ...pickOptional(OPTIONAL_FIELDS, (f) => cell(row, f) || null),
     };
     try {
       const qid = repos.questions.add(deckId, question);

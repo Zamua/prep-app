@@ -2,6 +2,7 @@
 // polling page and its fragment, and the two gate signals. The preview the
 // partial renders is built here, because it needs the live rows the model
 // proposed to change, not just the plan the model returned.
+import { OPTIONAL_FIELDS, pickOptional } from '../../domain/cards.js';
 import { requireFundedWorkflow } from '../agent/funding.js';
 import { AppError, badRequest, notFound } from '../errors.js';
 import { json } from '../http.js';
@@ -69,20 +70,15 @@ export interface TransformViewCtx {
   deck_id_to_name: Record<string, string>;
 }
 
+/** Every optional field but `topic`, which an empty string does not clear. */
+const CLEARABLE_FIELDS = OPTIONAL_FIELDS.filter((f) => f !== 'topic');
+
 const s = (v: unknown): string => (v === null || v === undefined ? '' : String(v));
 
 function oldFields(q: Question): Fields {
-  return {
-    type: q.type,
-    topic: s(q.topic),
-    prompt: q.prompt,
-    answer: q.answer,
-    rubric: s(q.rubric),
-    skeleton: s(q.skeleton),
-    language: s(q.language),
-    explanation: s(q.explanation),
-    answer_regex: s(q.answer_regex),
-  };
+  // Key order is the order the diff lists the fields in.
+  const { topic, ...rest } = pickOptional(OPTIONAL_FIELDS, (f) => s(q[f]));
+  return { type: q.type, topic, prompt: q.prompt, answer: q.answer, ...rest };
 }
 
 /** The model's value when it sent one, else the live value, so the template
@@ -96,11 +92,7 @@ function newFields(m: Record<string, unknown>, old: Question): Fields {
     topic: s(m['topic']) || s(old.topic),
     prompt: s(m['prompt']) || old.prompt,
     answer: s(m['answer']) || old.answer,
-    rubric: kept('rubric', s(old.rubric)),
-    skeleton: kept('skeleton', s(old.skeleton)),
-    language: kept('language', s(old.language)),
-    explanation: kept('explanation', s(old.explanation)),
-    answer_regex: kept('answer_regex', s(old.answer_regex)),
+    ...pickOptional(CLEARABLE_FIELDS, (f) => kept(f, s(old[f]))),
   };
 }
 

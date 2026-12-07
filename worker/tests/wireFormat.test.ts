@@ -123,7 +123,7 @@ describe('the wire format of stored cards', () => {
     const { c, deckId, ids } = fixture();
     const questions = ids.map((id) => c.repos.questions.get(id)!);
     await golden('study-cards.jsonl', lines(questions.flatMap((q) => [study.cardPayload(q), study.revealedPayload(q)])));
-    await golden('edit-forms.jsonl', lines(questions.map(questionFormFromEntity)));
+    await golden('edit-forms.jsonl', sortedLines(questions.map(questionFormFromEntity)));
     await golden('entities.jsonl', sortedLines([...questions, ...c.repos.questions.listInDeck(deckId)]));
     await golden('transform-input.jsonl', lines(c.repos.questions.cardsForTransform(deckId)));
   });
