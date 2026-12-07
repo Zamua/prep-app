@@ -33,10 +33,9 @@ export class SqlOfflineRepo implements OfflineRepo {
   snapshotDecks(): SnapshotDeck[] {
     return this.db
       .all(
-        `SELECT d.id, d.name, d.display_name, d.pinned_at, COUNT(q.id) AS total
-           FROM decks d LEFT JOIN questions q ON q.deck_id = d.id
+        `SELECT d.id, d.name, d.display_name, d.pinned_at, c.cards AS total
+           FROM decks d LEFT JOIN deck_card_counts c ON c.deck_id = d.id
           WHERE COALESCE(d.deck_type, 'srs') = 'srs'
-          GROUP BY d.id
           ORDER BY (d.pinned_at IS NULL), d.pinned_at DESC, COALESCE(d.display_name, d.name)`,
       )
       .map((r) => ({
@@ -53,8 +52,11 @@ export class SqlOfflineRepo implements OfflineRepo {
       .all(
         `SELECT q.id AS question_id, q.deck_id, q.type, q.prompt, q.choices, q.answer,
                 ${SNAPSHOT_FIELDS.map((f) => `q.${f}`).join(', ')}, cards.next_due, cards.stability
-           FROM questions q JOIN decks d ON d.id = q.deck_id JOIN cards ON cards.question_id = q.id
-          WHERE COALESCE(q.suspended, 0) = 0 AND COALESCE(d.deck_type, 'srs') = 'srs'
+           FROM questions q JOIN cards ON cards.question_id = q.id
+          WHERE COALESCE(q.suspended, 0) = 0
+            -- Tested against the deck list, not joined or sought through the
+            -- deck index (the +), either of which reads another row per card.
+            AND +q.deck_id IN (SELECT id FROM decks WHERE COALESCE(deck_type, 'srs') = 'srs')
           ORDER BY q.id`,
       )
       .map((r) => ({

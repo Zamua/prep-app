@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { workerEnv } from '../api/harness.js';
 import { buildAccount, DECKS, NOW, REALISTIC, type Account, type AccountShape } from './account.js';
 import { Day } from './day.js';
-import { BIG_CARDS, BIG_DECK, buildLibrary } from './library.js';
+import { BIG_CARDS, LIBRARY_CARDS, BIG_DECK, buildLibrary } from './library.js';
 import { unboundedLoops } from './plans.js';
 import { Recorder, snapshot, type Snapshot } from './recorder.js';
 import { locateWorkerd, Workerd, type Tally } from './workerd.js';
@@ -64,6 +64,8 @@ async function recordDay(shape: AccountShape): Promise<RecordedDay> {
 const PAGE_CEILINGS: Record<string, number> = {
   dashboard: 1_100,
   'deck page': 4 * BIG_CARDS + 100,
+  // Every card goes to the device: its question and its schedule.
+  'offline snapshot': 2 * LIBRARY_CARDS + 300,
 };
 
 /** The loops on those pages that still grow with what the account holds. */
@@ -72,6 +74,8 @@ const PAGE_WALKS: Record<string, string[]> = {
   dashboard: ['questions: SEARCH q USING COVERING INDEX idx_questions_deck (deck_id=?)'],
   // The page lists every card of its deck.
   'deck page': ['questions: SEARCH q USING INDEX idx_questions_deck (deck_id=?)'],
+  // The snapshot is the whole library, by design.
+  'offline snapshot': ['questions: SCAN q'],
 };
 
 async function recordPages(reviewsPerCard: number): Promise<RecordedDay> {
@@ -81,6 +85,7 @@ async function recordPages(reviewsPerCard: number): Promise<RecordedDay> {
   const day = new Day(account.env, account);
   await rec.during('dashboard', () => day.dashboard());
   await rec.during('deck page', () => day.deckPage(BIG_DECK));
+  await rec.during('offline snapshot', () => day.get('/api/offline/snapshot'));
   return { account, snap, rec };
 }
 
