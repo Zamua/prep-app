@@ -1,0 +1,160 @@
+new srs, no name -> 400 deck_new_srs.html
+    content-type: text/html; charset=utf-8
+new srs, long description -> 400 deck_new_srs.html
+    content-type: text/html; charset=utf-8
+new trivia, no topic -> 400 deck_new_trivia.html
+    content-type: text/html; charset=utf-8
+split, nothing picked -> 400 deck_split.html
+    content-type: text/html; charset=utf-8
+question new, empty -> 400 question_new.html
+    content-type: text/html; charset=utf-8
+question edit, empty -> 400 question_edit.html
+    content-type: text/html; charset=utf-8
+question missing -> 404 error.html
+    content-type: text/html; charset=utf-8
+topic on an srs deck -> 400 error.html
+    content-type: text/html; charset=utf-8
+topic empty -> 400 error.html
+    content-type: text/html; charset=utf-8
+topic saved -> 303 -
+    location: /deck/quiz
+topic saved in place -> 204 -
+pin -> 303 -
+    location: /deck/plain
+pin in place -> 200 partials/pin_form.html
+    content-type: text/html; charset=utf-8
+suspend -> 303 -
+    location: /deck/plain
+suspend in place -> 204 -
+unsuspend in place -> 204 -
+export csv -> 200 -
+    cache-control: no-store
+    content-disposition: attachment; filename="plain.csv"
+    content-type: text/csv; charset=utf-8
+export prepdeck -> 200 -
+    cache-control: no-store
+    content-disposition: attachment; filename="plain.prepdeck"
+    content-type: application/zip
+export apkg -> 200 -
+    cache-control: no-store
+    content-disposition: attachment; filename="plain.apkg"
+    content-type: application/octet-stream
+notif interval bad -> 400 error.html
+    content-type: text/html; charset=utf-8
+notif interval no deck -> 404 error.html
+    content-type: text/html; charset=utf-8
+notif interval -> 303 -
+    location: /deck/quiz
+notif interval, back -> 303 -
+    location: /deck/quiz?tab=1
+notif interval in place -> 200 partials/notif_edit.html
+    content-type: text/html; charset=utf-8
+mute bad -> 400 error.html
+    content-type: text/html; charset=utf-8
+prepdeck export too large -> 413 deck_export.html
+    content-type: text/html; charset=utf-8
+apkg export too large -> 413 deck_export.html
+    content-type: text/html; charset=utf-8
+csv import, bad deck name -> 400 deck_import_csv.html
+    content-type: text/html; charset=utf-8
+csv import, no file -> 400 deck_import_csv.html
+    content-type: text/html; charset=utf-8
+csv import, junk -> 200 deck_import_csv.html
+    content-type: text/html; charset=utf-8
+prepdeck import, bad deck name -> 400 deck_import_prepdeck.html
+    content-type: text/html; charset=utf-8
+prepdeck import, no file -> 400 deck_import_prepdeck.html
+    content-type: text/html; charset=utf-8
+prepdeck import, junk -> 200 deck_import_prepdeck.html
+    content-type: text/html; charset=utf-8
+anki import, bad deck name -> 400 deck_import_anki.html
+    content-type: text/html; charset=utf-8
+anki import, no file -> 400 deck_import_anki.html
+    content-type: text/html; charset=utf-8
+anki import, junk -> 400 deck_import_anki.html
+    content-type: text/html; charset=utf-8
+csv import, body over the cap -> 413 deck_import_csv.html
+    content-type: text/html; charset=utf-8
+anki import, inflates too large -> 400 deck_import_anki.html
+    content-type: text/html; charset=utf-8
+plan unfunded -> 400 deck_new_srs.html
+    content-type: text/html; charset=utf-8
+improve unfunded -> 403 error.html
+    content-type: text/html; charset=utf-8
+transform unfunded -> 403 error.html
+    content-type: text/html; charset=utf-8
+reorganize unfunded -> 403 reorganize.html
+    content-type: text/html; charset=utf-8
+trivia generate unfunded -> 403 error.html
+    content-type: text/html; charset=utf-8
+plan start fails -> 500 error.html
+    content-type: text/html; charset=utf-8
+new trivia start fails -> 500 error.html
+    content-type: text/html; charset=utf-8
+improve empty -> 400 error.html
+    content-type: text/html; charset=utf-8
+improve start fails -> 500 error.html
+    content-type: text/html; charset=utf-8
+transform empty -> 400 error.html
+    content-type: text/html; charset=utf-8
+transform start fails -> 500 error.html
+    content-type: text/html; charset=utf-8
+reorganize start fails -> 500 error.html
+    content-type: text/html; charset=utf-8
+trivia generate no deck -> 404 error.html
+    content-type: text/html; charset=utf-8
+trivia generate start fails -> 500 error.html
+    content-type: text/html; charset=utf-8
+transform signal fails -> 500 error.html
+    content-type: text/html; charset=utf-8
+transform bad id -> 400 error.html
+    content-type: text/html; charset=utf-8
+transform gone -> 200 transform.html
+    content-type: text/html; charset=utf-8
+agent connect, retired -> 403 settings_agent.html
+    content-type: text/html; charset=utf-8
+byok unknown provider -> 404 error.html
+    content-type: text/html; charset=utf-8
+byok empty -> 400 settings_agent.html
+    content-type: text/html; charset=utf-8
+byok wrong prefix -> 400 settings_agent.html
+    content-type: text/html; charset=utf-8
+byok use without a key -> 400 settings_agent.html
+    content-type: text/html; charset=utf-8
+byok stored -> 200 settings_agent.html
+    content-type: text/html; charset=utf-8
+api token delete -> 200 settings_api.html
+    content-type: text/html; charset=utf-8
+api token delete in place -> 200 -
+    content-type: text/html; charset=utf-8
+openrouter start -> 303 -
+    location: https://openrouter.ai/auth?<query>
+    set-cookie: prep_or_pkce=<bound>; HttpOnly; Max-Age=600; Path=/settings/agent/openrouter/callback; SameSite=lax; Secure
+openrouter no code -> 400 settings_agent.html
+    content-type: text/html; charset=utf-8
+    set-cookie: prep_or_pkce=; HttpOnly; Max-Age=0; Path=/settings/agent/openrouter/callback; SameSite=lax; Secure
+openrouter expired -> 400 settings_agent.html
+    content-type: text/html; charset=utf-8
+    set-cookie: prep_or_pkce=; HttpOnly; Max-Age=0; Path=/settings/agent/openrouter/callback; SameSite=lax; Secure
+openrouter other account -> 400 settings_agent.html
+    content-type: text/html; charset=utf-8
+    set-cookie: prep_or_pkce=; HttpOnly; Max-Age=0; Path=/settings/agent/openrouter/callback; SameSite=lax; Secure
+openrouter exchange fails -> 502 settings_agent.html
+    content-type: text/html; charset=utf-8
+    set-cookie: prep_or_pkce=; HttpOnly; Max-Age=0; Path=/settings/agent/openrouter/callback; SameSite=lax; Secure
+openrouter connected -> 200 settings_agent.html
+    content-type: text/html; charset=utf-8
+    set-cookie: prep_or_pkce=; HttpOnly; Max-Age=0; Path=/settings/agent/openrouter/callback; SameSite=lax; Secure
+byok no master key -> 503 settings_agent.html
+    content-type: text/html; charset=utf-8
+openrouter no master key -> 503 settings_agent.html
+    content-type: text/html; charset=utf-8
+    set-cookie: prep_or_pkce=; HttpOnly; Max-Age=0; Path=/settings/agent/openrouter/callback; SameSite=lax; Secure
+account, no flow -> 404 error.html
+    content-type: text/html; charset=utf-8
+account delete mismatch -> 400 settings_account.html
+    content-type: text/html; charset=utf-8
+account delete -> 303 -
+    location: /sign-out
+account delete fails upstream -> 502 settings_account.html
+    content-type: text/html; charset=utf-8
