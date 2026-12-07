@@ -2,7 +2,7 @@
 // the stored ones, so validation runs on the merge, not on the request: a
 // partial update cannot be rejected for the fields it left alone.
 import { DEFAULT_NOTIFICATION_PREFS, type NotificationPrefs } from '../entities.js';
-import { enumError, intRange, intType, type ValidationDetail } from '../validation.js';
+import { boolType, enumError, intRange, intType, stringType, type ValidationDetail } from '../validation.js';
 
 export const NOTIFY_MODES = ['off', 'digest', 'when-ready'] as const;
 export const TZ_MAX_LENGTH = 64;
@@ -26,20 +26,6 @@ const INT_FIELDS: IntField[] = [
   { name: 'quiet_end_hour', ge: 0, le: 23 },
 ];
 
-const boolType = (name: string, input: unknown): ValidationDetail => ({
-  type: 'bool_type',
-  loc: [name],
-  msg: 'Input should be a valid boolean',
-  input,
-});
-
-const stringType = (name: string, input: unknown): ValidationDetail => ({
-  type: 'string_type',
-  loc: [name],
-  msg: 'Input should be a valid string',
-  input,
-});
-
 /** Validate the merged preferences, reporting every failure in field order. */
 export function validatePrefs(merged: Record<string, unknown>): NotificationPrefs {
   const errors: ValidationDetail[] = [];
@@ -59,7 +45,7 @@ export function validatePrefs(merged: Record<string, unknown>): NotificationPref
   }
 
   const tz = merged['tz'] ?? DEFAULT_NOTIFICATION_PREFS.tz;
-  if (typeof tz !== 'string') errors.push(stringType('tz', tz));
+  if (typeof tz !== 'string') errors.push(stringType(['tz'], tz));
   else if (tz.length > TZ_MAX_LENGTH) {
     errors.push({
       type: 'string_too_long',
@@ -71,7 +57,7 @@ export function validatePrefs(merged: Record<string, unknown>): NotificationPref
   }
 
   const quiet = merged['quiet_hours_enabled'] ?? DEFAULT_NOTIFICATION_PREFS.quiet_hours_enabled;
-  if (typeof quiet !== 'boolean') errors.push(boolType('quiet_hours_enabled', quiet));
+  if (typeof quiet !== 'boolean') errors.push(boolType(['quiet_hours_enabled'], quiet));
 
   if (errors.length) throw new PrefsInvalid(errors);
   return {

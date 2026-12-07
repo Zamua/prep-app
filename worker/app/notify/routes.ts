@@ -4,6 +4,7 @@ import { DEFAULT_NOTIFICATION_PREFS } from '../entities.js';
 import { detail, json, type ApiResult } from '../http.js';
 import type { UserRepos, WebPush } from '../ports.js';
 import { PrefsInvalid, validatePrefs } from './prefs.js';
+import type { Subscription } from './requests.js';
 
 export interface NotifyDeps {
   repos: UserRepos;
@@ -50,25 +51,14 @@ export function savePrefs(deps: NotifyDeps, body: unknown): ApiResult {
   return json({ ok: true, prefs });
 }
 
-export function subscribe(deps: NotifyDeps, body: unknown): ApiResult {
-  if (typeof body !== 'object' || body === null || Array.isArray(body) || !('endpoint' in (body as object))) {
-    return detail(400, 'bad subscription payload');
-  }
-  const sub = body as Record<string, unknown>;
-  const keys = (sub['keys'] ?? {}) as Record<string, unknown>;
-  const endpoint = sub['endpoint'];
-  const p256dh = keys['p256dh'];
-  const auth = keys['auth'];
-  if (!endpoint || !p256dh || !auth) return detail(400, 'subscription missing endpoint/keys.p256dh/keys.auth');
-  deps.repos.pushSubs.upsert(String(endpoint), String(p256dh), String(auth));
+export function subscribe(deps: NotifyDeps, sub: Subscription): ApiResult {
+  deps.repos.pushSubs.upsert(sub.endpoint, sub.p256dh, sub.auth);
   return json({ ok: true });
 }
 
 /** The endpoint is the natural key: it can only belong to one user. */
-export function unsubscribe(deps: NotifyDeps, body: unknown): ApiResult {
-  const endpoint = typeof body === 'object' && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>)['endpoint'] : null;
-  if (!endpoint) return detail(400, 'missing endpoint');
-  deps.repos.pushSubs.deleteByEndpoint(String(endpoint));
+export function unsubscribe(deps: NotifyDeps, endpoint: string): ApiResult {
+  deps.repos.pushSubs.deleteByEndpoint(endpoint);
   return json({ ok: true });
 }
 

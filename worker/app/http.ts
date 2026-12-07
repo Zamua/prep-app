@@ -38,5 +38,12 @@ export type ApiResult = JsonResult | TextResult | BytesResult | PageResult | Emp
 
 export const json = (body: unknown, status = 200, headers?: Record<string, string>): JsonResult => ({ json: body, status, headers });
 
+/** A request refused while it was being parsed, carrying its answer. */
+export class Refused extends Error {
+  constructor(readonly result: ApiResult) {
+    super('request refused');
+  }
+}
+
 /** The refusal body every JSON route answers with: `{ detail }`. */
 export const detail = (status: number, message: unknown): JsonResult => ({ json: { detail: message }, status });

@@ -16,8 +16,8 @@ import type { CardState, Question, StudySession } from '../entities.js';
 import { json, type ApiResult } from '../http.js';
 import { AgentUnavailable, RunnerUnavailable, SessionNotFound, StaleVersionError, type Clock, type UserRepos, type WorkflowRunner } from '../ports.js';
 import { requireFundedWorkflow } from '../agent/funding.js';
-import { asInt, intType, missing, RequestValidationError } from '../validation.js';
 import { buildMessage, DEFAULT_PROVIDER, providerLabels, providerUrls } from './handoff.js';
+import type { AuthorBody, BeginBody, DraftBody, SnoozeBody, SubmitBody, VersionBody } from './requests.js';
 
 // Free-text types have no deterministic grader: they go to the judge
 // when an agent is configured, else to self-grade.
@@ -145,53 +145,6 @@ function caughtUp(deps: StudyDeps, deckId: number, session: Record<string, unkno
 
 export const pollUrl = (wid: string, sid = ''): string => (sid ? `/api/study/grading/${wid}?sid=${sid}` : `/api/study/grading/${wid}`);
 
-// ---- request bodies --------------------------------------------------------
-
-const asObject = (body: unknown): Record<string, unknown> => (typeof body === 'object' && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : {});
-
-export interface SubmitBody {
-  question_id: number;
-  version: number | null;
-  answer: string;
-  idk: boolean;
-  /** A self-grade after the reveal. */
-  verdict: 'right' | 'wrong' | null;
-}
-
-/** An integer field, or null when absent; anything else is a 422. */
-function optionalInt(o: Record<string, unknown>, key: string): number | null {
-  const raw = o[key];
-  if (raw === undefined || raw === null) return null;
-  const n = asInt(raw);
-  if (n === null) throw new RequestValidationError([intType(['body', key], raw)]);
-  return n;
-}
-
-function requiredInt(o: Record<string, unknown>, key: string, body: unknown): number {
-  const n = optionalInt(o, key);
-  if (n === null) throw new RequestValidationError([missing(['body', key], body)]);
-  return n;
-}
-
-function parseSubmit(body: unknown): { value: SubmitBody } | { refused: ApiResult } {
-  const o = asObject(body);
-  const questionId = requiredInt(o, 'question_id', body);
-  const version = optionalInt(o, 'version');
-  const verdict = typeof o['verdict'] === 'string' ? o['verdict'] : null;
-  if (verdict !== null && verdict !== 'right' && verdict !== 'wrong') return { refused: error(422, 'invalid_verdict', "verdict must be 'right' or 'wrong'") };
-  return {
-    value: {
-      question_id: questionId,
-      version,
-      answer: typeof o['answer'] === 'string' ? o['answer'] : '',
-      idk: Boolean(o['idk']),
-      verdict,
-    },
-  };
-}
-
-const parseVersion = (body: unknown): number => requiredInt(asObject(body), 'version', body);
-
 /** A session submission and the version it was made against. */
 interface Answering {
   s: StudySession;
@@ -244,7 +197,7 @@ async function submit(
   const { repos } = deps;
   const { q, deckName, at } = opts;
   const s = at?.s ?? null;
-  const idk = Boolean(body.idk);
+  const idk = body.idk;
   const session = s !== null ? sessionPayload(s, deckName) : null;
   if (at !== null) {
     try {
@@ -356,11 +309,10 @@ function record(
 
 /** Resume the open session on this deck, or start a fresh one, and return
  * the first view. `fresh` abandons the open one first. */
-export async function begin(deps: StudyDeps, name: string, body: unknown): Promise<ApiResult> {
+export async function begin(deps: StudyDeps, name: string, { fresh }: BeginBody): Promise<ApiResult> {
   const { repos } = deps;
   const deckId = repos.decks.getOrCreate(name);
   if (repos.decks.getType(deckId) === 'trivia') return error(400, 'not_studiable', 'trivia decks have no study sessions');
-  const fresh = Boolean(asObject(body)['fresh']);
   const existing = repos.sessions.findActiveForDeck(deckId);
   let s: StudySession | null;
   if (existing && !fresh) {
@@ -380,8 +332,7 @@ export function sessionNext(deps: StudyDeps, sid: string): ApiResult {
   return sessionView(deps, s);
 }
 
-export function sessionAdvance(deps: StudyDeps, sid: string, body: unknown): ApiResult {
-  const version = parseVersion(body);
+export function sessionAdvance(deps: StudyDeps, sid: string, { version }: VersionBody): ApiResult {
   const { repos } = deps;
   if (repos.sessions.get(sid) === null) return notFound('session');
   try {
@@ -395,24 +346,19 @@ export function sessionAdvance(deps: StudyDeps, sid: string, body: unknown): Api
   return sessionView(deps, moved);
 }
 
-export async function sessionSubmit(deps: StudyDeps, sid: string, body: unknown): Promise<ApiResult> {
-  const parsed = parseSubmit(body);
-  if ('refused' in parsed) return parsed.refused;
+export async function sessionSubmit(deps: StudyDeps, sid: string, body: SubmitBody): Promise<ApiResult> {
   const { repos } = deps;
   const s = repos.sessions.get(sid);
   if (s === null) return notFound('session');
-  const q = repos.questions.get(parsed.value.question_id);
+  const q = repos.questions.get(body.question_id);
   if (q === null) return notFound('question');
-  const version = parsed.value.version;
+  const { version } = body;
   if (version === null) return error(422, 'version_required', 'session submissions must carry the version');
-  return submit(deps, parsed.value, { q, deckName: repos.decks.findName(s.deck_id) || '', at: { s, version } });
+  return submit(deps, body, { q, deckName: repos.decks.findName(s.deck_id) || '', at: { s, version } });
 }
 
 /** Autosave the in-progress answer. Version-checked like every other mutation. */
-export function sessionDraft(deps: StudyDeps, sid: string, body: unknown): ApiResult {
-  const o = asObject(body);
-  const version = parseVersion(body);
-  const draft = typeof o['draft'] === 'string' ? o['draft'] : '';
+export function sessionDraft(deps: StudyDeps, sid: string, { draft, version }: DraftBody): ApiResult {
   try {
     return json({ version: deps.repos.sessions.updateDraft(sid, draft, version) });
   } catch (e) {
@@ -431,16 +377,14 @@ export function sessionAbandon(deps: StudyDeps, sid: string): ApiResult {
 }
 
 /** Hide the session from the Continue strip until it wakes; `preset=wake` clears it. */
-export function sessionSnooze(deps: StudyDeps, sid: string, body: unknown): ApiResult {
+export function sessionSnooze(deps: StudyDeps, sid: string, { preset, custom, unit }: SnoozeBody): ApiResult {
   const { repos } = deps;
   const s = repos.sessions.get(sid);
   if (s === null) return notFound('session');
-  const o = asObject(body);
-  const preset = String(o['preset'] ?? '').trim().toLowerCase();
   let until: string | null = null;
   if (preset !== 'wake') {
     try {
-      until = parseUntil({ preset: preset || null, custom: o['custom'], unit: o['unit'], now: deps.clock.now() });
+      until = parseUntil({ preset: preset || null, custom, unit, now: deps.clock.now() });
     } catch (e) {
       if (e instanceof DurationError) return error(400, 'invalid_duration', e.message);
       throw e;
@@ -466,31 +410,21 @@ export function deckNext(deps: StudyDeps, name: string): ApiResult {
   return json({ card: cardPayload(q), draft: q.skeleton || '', session: null });
 }
 
-export async function deckSubmit(deps: StudyDeps, name: string, body: unknown): Promise<ApiResult> {
-  const parsed = parseSubmit(body);
-  if ('refused' in parsed) return parsed.refused;
+export async function deckSubmit(deps: StudyDeps, name: string, body: SubmitBody): Promise<ApiResult> {
   const { repos } = deps;
   if (repos.decks.findId(name) === null) return notFound('deck');
-  const q = repos.questions.get(parsed.value.question_id);
+  const q = repos.questions.get(body.question_id);
   if (q === null) return notFound('question');
-  return submit(deps, parsed.value, { q, deckName: name, at: null });
+  return submit(deps, body, { q, deckName: name, at: null });
 }
 
 // ---- authoring ---------------------------------------------------------------
 
 /** A manually authored card: a `short` question due immediately, matching
  * the offline author flow. */
-export function authorCard(deps: StudyDeps, body: unknown): ApiResult {
-  const o = asObject(body);
-  const errors = [];
-  if (o['prompt'] === undefined || o['prompt'] === null) errors.push(missing(['body', 'prompt'], body));
-  if (o['answer'] === undefined || o['answer'] === null) errors.push(missing(['body', 'answer'], body));
-  if (errors.length) throw new RequestValidationError(errors);
+export function authorCard(deps: StudyDeps, { prompt, answer, deck_id }: AuthorBody): ApiResult {
   const { repos } = deps;
-  const prompt = String(o['prompt']).trim();
-  const answer = String(o['answer']).trim();
-  if (!prompt || !answer) return error(422, 'invalid_card', 'both the front and the back are required');
-  let deckId = optionalInt(o, 'deck_id');
+  let deckId = deck_id;
   if (deckId === null) deckId = repos.decks.getOrCreate(INBOX_DECK);
   const deckType = repos.decks.getType(deckId);
   if (deckType === null) return notFound('deck');

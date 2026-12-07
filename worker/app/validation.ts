@@ -33,6 +33,13 @@ export const stringType = (loc: (string | number)[], input: unknown): Validation
   input,
 });
 
+export const boolType = (loc: (string | number)[], input: unknown): ValidationDetail => ({
+  type: 'bool_type',
+  loc,
+  msg: 'Input should be a valid boolean',
+  input,
+});
+
 export const intType = (loc: (string | number)[], input: unknown): ValidationDetail => ({
   type: 'int_type',
   loc,

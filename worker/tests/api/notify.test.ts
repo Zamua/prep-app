@@ -6,12 +6,24 @@ import { PrefsInvalid, validatePrefs } from '../../app/notify/prefs.js';
 import * as notify from '../../app/notify/routes.js';
 import type { PushOutcome, WebPush } from '../../app/ports.js';
 import { cell } from '../repos/setup.js';
+import { Refused } from '../../app/http.js';
+import { parseEndpoint, parseSubscription } from '../../app/notify/requests.js';
 
 const deps = (webPush: WebPush = { send: async () => 'ok' }) => ({
   repos: cell().repos,
   webPush,
   vapidPublicKey: 'BCT1EPH4xriWIwlJllh05zjCEDDXMj0G',
 });
+
+function refused(run: () => unknown): unknown {
+  try {
+    run();
+  } catch (e) {
+    if (e instanceof Refused) return e.result;
+    throw e;
+  }
+  return null;
+}
 
 describe('preference validation', () => {
   it('accepts the defaults', () => {
@@ -74,19 +86,22 @@ describe('subscriptions', () => {
 
   it('stores a device and counts it on the settings page', () => {
     const d = deps();
-    expect(notify.subscribe(d, SUB)).toEqual({ json: { ok: true }, status: 200 });
+    expect(notify.subscribe(d, parseSubscription(SUB))).toEqual({ json: { ok: true }, status: 200 });
     expect((notify.notifySettings(d) as unknown as { context: { devices: number } }).context.devices).toBe(1);
   });
 
   it('refuses a payload with no endpoint', () => {
-    expect(notify.subscribe(deps(), { keys: {} })).toEqual({ json: { detail: 'bad subscription payload' }, status: 400 });
-    expect(notify.unsubscribe(deps(), {})).toEqual({ json: { detail: 'missing endpoint' }, status: 400 });
+    expect(refused(() => parseSubscription({ keys: {} }))).toEqual({ json: { detail: 'bad subscription payload' }, status: 400 });
+    expect(refused(() => parseSubscription({ ...SUB, endpoint: { url: 'x' } }))).toMatchObject({ status: 400 });
+    expect(refused(() => parseSubscription({ ...SUB, keys: { p256dh: 1, auth: 'a' } }))).toMatchObject({ status: 400 });
+    expect(refused(() => parseEndpoint({ endpoint: 7 }))).toMatchObject({ status: 400 });
+    expect(refused(() => parseEndpoint({}))).toEqual({ json: { detail: 'missing endpoint' }, status: 400 });
   });
 
   it('forgets a device by its endpoint', () => {
     const d = deps();
-    notify.subscribe(d, SUB);
-    notify.unsubscribe(d, { endpoint: SUB.endpoint });
+    notify.subscribe(d, parseSubscription(SUB));
+    notify.unsubscribe(d, SUB.endpoint);
     expect(d.repos.pushSubs.count()).toBe(0);
   });
 });
