@@ -294,18 +294,6 @@ function cipherOrNull(env: Env, random: Random, warn: (msg: string) => void): Ci
   }
 }
 
-/**
- * Whether the per-user alarm runs its tasks. Off only while a test target
- * replays the corpus: that target pins the clock, so every schedule reads as
- * due at once and the digest, refill and trivia notifications would land in
- * the middle of a recorded page. Honoured under test mode alone, so no
- * deploy can turn its own scheduler off. The alarm keeps its own gate in
- * tests/alarms.test.ts, which does not set this.
- */
-function periodicWorkEnabled(env: Env, testMode: boolean): boolean {
-  return !(testMode && env.PREP_TEST_NO_PERIODIC === '1');
-}
-
 /** The real sender once both VAPID halves are set; a deploy without them
  * keeps working, minus delivery. */
 function webPushOf(env: Env, clock: Clock, warn: (msg: string) => void): WebPush {
@@ -334,6 +322,67 @@ function stepRegistryFor(testMode: boolean): StepRegistry {
   return registry;
 }
 
+/** What test mode swaps, side by side with what serves in its place. */
+type ModePorts = Pick<
+  Composition,
+  'identity' | 'authProvider' | 'accountDeleter' | 'jobGraphs' | 'stepRegistry' | 'periodicWork' | 'randoms' | 'fuzz' | 'sessionIds'
+> & {
+  /** Fresh generators for the next seeded run; null where they are not seeded. */
+  reseed(): Randoms | null;
+};
+
+interface ModeDeps {
+  env: Env;
+  webRandom: Random;
+  clerk: ReturnType<typeof clerkOrNull>;
+  webhooksVerified: boolean;
+  warn: (message: string) => void;
+}
+
+/**
+ * A test host: a provider that trusts headers behind the internal token,
+ * pinned randomness and the probe jobs. `refusePinsOutsideTestHosts` keeps
+ * it off prod.
+ *
+ * `PREP_TEST_NO_PERIODIC` stops the per-user alarm while a test target
+ * replays the corpus: its pinned clock makes every schedule due at once, so
+ * notifications would land in the middle of a recorded page. It is read here
+ * alone, so no serving deploy can turn its own scheduler off.
+ */
+function testPorts({ env }: ModeDeps): ModePorts {
+  return {
+    identity: new FakeIdentityProvider(env.PREP_INTERNAL_TOKEN ?? '', env.PREP_TEST_SIGN_OUT_URL ?? ''),
+    authProvider: 'tailscale',
+    accountDeleter: null,
+    jobGraphs: { ...JOB_GRAPHS, ...PROBE_GRAPHS },
+    stepRegistry: stepRegistryFor(true),
+    periodicWork: env.PREP_TEST_NO_PERIODIC !== '1',
+    randoms: seededRandoms(),
+    fuzz: false,
+    sessionIds: (storage) =>
+      new SeededSessionIds({
+        get: async () => (await storage.get<number>(SESSION_COUNTER_KEY)) ?? 0,
+        set: (n) => storage.put(SESSION_COUNTER_KEY, n),
+      }),
+    reseed: seededRandoms,
+  };
+}
+
+function servingPorts({ webRandom, clerk, webhooksVerified, warn }: ModeDeps): ModePorts {
+  return {
+    identity: clerk?.provider ?? new NoIdentityProvider(),
+    authProvider: 'clerk',
+    accountDeleter: accountDeleterOf(clerk?.config ?? null, webhooksVerified, warn),
+    jobGraphs: { ...JOB_GRAPHS },
+    stepRegistry: stepRegistryFor(false),
+    periodicWork: true,
+    randoms: { instant: webRandom, merge: webRandom, tokens: webRandom },
+    fuzz: { random: () => webRandom.bytes(4).reduce((acc, b) => acc * 256 + b, 0) / 2 ** 32 },
+    sessionIds: () => new RandomSessionIds(webRandom),
+    reseed: () => null,
+  };
+}
+
 /** A celld fetch is bounded by `CELLD_FETCH_TIMEOUT_S`, so a step gets the
  * smaller of that and the configured budget, minus the adapter's headroom. A
  * timeout is a step failure, not an extension. */
@@ -354,16 +403,15 @@ export function compose(env: Env, warn: (msg: string) => void = console.warn): C
   const freeTier = freeTierConfig(env, { warn });
   const instantTier = freeTierConfig(env, { maxTokens: INSTANT_MAX_OUTPUT_TOKENS, warn });
   const selectDeps: SelectDeps = { env, cipher: cipherOrNull(env, webRandom, warn), warn };
-  const identity: IdentityProvider = testMode
-    ? new FakeIdentityProvider(env.PREP_INTERNAL_TOKEN ?? '', env.PREP_TEST_SIGN_OUT_URL ?? '')
-    : (clerk?.provider ?? new NoIdentityProvider());
   const webhookSecret = (env.CLERK_WEBHOOK_SECRET ?? '').trim();
   const webhooks = webhookSecret ? new SvixVerifier(webhookSecret) : null;
+  const modeDeps: ModeDeps = { env, webRandom, clerk, webhooksVerified: webhooks !== null, warn };
+  const { reseed, ...mode } = testMode ? testPorts(modeDeps) : servingPorts(modeDeps);
   let signerOnce: Promise<Signer | null> | null = null;
   const composition: Composition = {
     clock,
     wallClock: new SystemClock(),
-    identity,
+    ...mode,
     signer: () => {
       signerOnce ??= resolveCookieSecret(env, warn).then((secret) => (secret ? new HmacSigner(secret) : null));
       return signerOnce;
@@ -393,8 +441,6 @@ export function compose(env: Env, warn: (msg: string) => void = console.warn): C
             clock,
           }),
     jobCells: namespaceJobs(env.JOB),
-    jobGraphs: testMode ? { ...JOB_GRAPHS, ...PROBE_GRAPHS } : { ...JOB_GRAPHS },
-    stepRegistry: stepRegistryFor(testMode),
     jobLlmTimeoutMs: jobLlmTimeoutMs(env),
     jobLedger: (storage) => new SqlJobLedger(storage),
     webPush: webPushOf(env, clock, warn),
@@ -402,16 +448,11 @@ export function compose(env: Env, warn: (msg: string) => void = console.warn): C
     apkg: new SqlJsApkg(),
     freeTierConfigured: freeTier !== null,
     vapidPublicKey: (env.PREP_VAPID_PUBLIC_KEY ?? '').trim(),
-    authUrls: authUrlsOf(clerk?.provider ?? null, identity),
-    accountDeleter: testMode ? null : accountDeleterOf(clerk?.config ?? null, webhooks !== null, warn),
+    authUrls: authUrlsOf(clerk?.provider ?? null, mode.identity),
     renderer: createRenderer({ clock, root: '' }),
     buildToken: resolveBuildToken(env.PREP_BUILD_ID),
     testMode,
-    periodicWork: periodicWorkEnabled(env, testMode),
     internalToken: env.PREP_INTERNAL_TOKEN ?? '',
-    authProvider: testMode ? 'tailscale' : 'clerk',
-    randoms: testMode ? seededRandoms() : { instant: webRandom, merge: webRandom, tokens: webRandom },
-    fuzz: testMode ? false : { random: () => webRandom.bytes(4).reduce((acc, b) => acc * 256 + b, 0) / 2 ** 32 },
     hasher: new WebCryptoHasher(),
     limits: limitsFromEnv(env),
     directory: namespaceDirectory(env.DIRECTORY),
@@ -421,17 +462,11 @@ export function compose(env: Env, warn: (msg: string) => void = console.warn): C
     userRepos: (storage, requestClock) =>
       userRepos(storage, { clock: requestClock, sessionIds: composition.sessionIds(storage), random: composition.randoms.instant, fuzz: composition.fuzz }),
     userCellStorage: (raw) => new ReadCachingStorage(raw),
-    sessionIds: (storage) =>
-      testMode
-        ? new SeededSessionIds({
-            get: async () => (await storage.get<number>(SESSION_COUNTER_KEY)) ?? 0,
-            set: (n) => storage.put(SESSION_COUNTER_KEY, n),
-          })
-        : new RandomSessionIds(webRandom),
     directoryRepo: (storage) => new SqlDirectoryRepo(storage),
     limiterRepo: (storage) => new SqlLimiterRepo(storage, composition.limits),
     resetRandom: () => {
-      if (testMode) composition.randoms = seededRandoms();
+      const fresh = reseed();
+      if (fresh) composition.randoms = fresh;
     },
     migrateUserCell: (storage) => migrate(storage.sql, USER_MIGRATIONS),
     migrateDirectory: (storage) => migrate(storage.sql, DIRECTORY_MIGRATIONS),
