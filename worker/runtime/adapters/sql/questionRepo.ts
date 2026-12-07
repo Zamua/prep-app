@@ -2,6 +2,7 @@
 import type { Clock, QuestionRepo } from '../../../app/ports.js';
 import { QuestionNotFound } from '../../../app/ports.js';
 import type { DeckCard, NewQuestion, Question, QuestionType } from '../../../app/entities.js';
+import { CARD_FIELDS, OPTIONAL_FIELDS, pickOptional, type OptionalField } from '../../../domain/cards.js';
 import { transformCard, type TransformCard } from '../../../domain/jobs/snapshot.js';
 import { refuseOverRowCap } from './caps.js';
 import { Db, type CellStorage, type Row } from './storage.js';
@@ -17,30 +18,29 @@ export function decodeChoices(raw: unknown): string[] | null {
   }
 }
 
+const optionalColumns = <F extends OptionalField>(r: Row, fields: readonly F[]): Record<F, string | null> =>
+  pickOptional(fields, (f) => (r[f] as string | null) ?? null);
+
 export function rowToQuestion(r: Row): Question {
   return {
     id: Number(r['id']),
     deck_id: Number(r['deck_id']),
     type: String(r['type']) as QuestionType,
-    topic: (r['topic'] as string | null) ?? null,
     prompt: String(r['prompt']),
     choices: decodeChoices(r['choices']),
     answer: String(r['answer']),
-    rubric: (r['rubric'] as string | null) ?? null,
     created_at: String(r['created_at']),
     suspended: Boolean(r['suspended'] ?? 0),
-    skeleton: (r['skeleton'] as string | null) ?? null,
-    language: (r['language'] as string | null) ?? null,
-    explanation: (r['explanation'] as string | null) ?? null,
-    answer_regex: (r['answer_regex'] as string | null) ?? null,
+    ...optionalColumns(r, OPTIONAL_FIELDS),
   };
 }
 
+/** The deck page lists no explanation. */
+const DECK_CARD_FIELDS = OPTIONAL_FIELDS.filter((f) => f !== 'explanation');
+
 /** The Go `cardForTransform` projection, column for column. */
-const TRANSFORM_COLUMNS = `SELECT id AS question_id, type, COALESCE(topic, '') AS topic, prompt, choices,
-                answer, COALESCE(rubric, '') AS rubric, COALESCE(skeleton, '') AS skeleton,
-                COALESCE(language, '') AS language, COALESCE(explanation, '') AS explanation,
-                COALESCE(answer_regex, '') AS answer_regex
+const TRANSFORM_COLUMNS = `SELECT id AS question_id, type, prompt, choices, answer,
+                ${OPTIONAL_FIELDS.map((f) => `COALESCE(${f}, '') AS ${f}`).join(', ')}
            FROM questions`;
 
 /** `choices` reaches the snapshot decoded, the way Go unmarshalled it. */
@@ -50,15 +50,11 @@ function rowToDeckCard(r: Row): DeckCard {
   return {
     id: Number(r['id']),
     type: String(r['type']) as QuestionType,
-    topic: (r['topic'] as string | null) ?? null,
     prompt: String(r['prompt']),
     choices: decodeChoices(r['choices']),
     answer: String(r['answer']),
-    rubric: (r['rubric'] as string | null) ?? null,
     suspended: Boolean(r['suspended'] ?? 0),
-    skeleton: (r['skeleton'] as string | null) ?? null,
-    language: (r['language'] as string | null) ?? null,
-    answer_regex: (r['answer_regex'] as string | null) ?? null,
+    ...optionalColumns(r, DECK_CARD_FIELDS),
     step: Number(r['step'] || 0),
     next_due: (r['next_due'] as string | null) ?? null,
     last_review: (r['last_review'] as string | null) ?? null,
@@ -67,15 +63,17 @@ function rowToDeckCard(r: Row): DeckCard {
   };
 }
 
-/** The column forms of a `NewQuestion`: a `multi` answer list as JSON, a rubric list as bullets. */
-function columnsOf(q: NewQuestion) {
-  const answer = Array.isArray(q.answer) ? JSON.stringify(q.answer) : q.answer;
-  const rubric = Array.isArray(q.rubric) ? q.rubric.map((b) => `- ${b}`).join('\n') : (q.rubric ?? null);
+/** A `NewQuestion` as its content columns: a `multi` answer list as JSON, a
+ * rubric list as bullets, a skeleton and language on code cards only. */
+function columnsOf(q: NewQuestion): Record<(typeof CARD_FIELDS)[number], string | null> {
   const isCode = q.type === 'code';
   return {
-    answer,
-    rubric,
+    ...pickOptional(OPTIONAL_FIELDS, (f) => (f === 'rubric' ? null : (q[f] ?? null))),
+    type: q.type,
+    prompt: q.prompt,
+    answer: Array.isArray(q.answer) ? JSON.stringify(q.answer) : q.answer,
     choices: q.choices && q.choices.length ? JSON.stringify(q.choices) : null,
+    rubric: Array.isArray(q.rubric) ? q.rubric.map((b) => `- ${b}`).join('\n') : (q.rubric ?? null),
     skeleton: isCode && q.skeleton ? q.skeleton : null,
     language: isCode ? (q.language ?? null) : null,
   };
@@ -92,26 +90,16 @@ export class SqlQuestionRepo implements QuestionRepo {
   }
 
   add(deckId: number, q: NewQuestion): number {
-    const c = columnsOf(q);
+    const columns = columnsOf(q);
     const ts = isoNow(this.clock);
     return this.storage.transactionSync(() => {
       refuseOverRowCap(this.db, { newQuestions: 1 });
       const qid = this.db.insert(
-        `INSERT INTO questions
-           (deck_id, type, topic, prompt, choices, answer, rubric, created_at, skeleton, language, explanation, answer_regex)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO questions (deck_id, created_at, ${CARD_FIELDS.join(', ')})
+         VALUES (?, ?, ${CARD_FIELDS.map(() => '?').join(', ')})`,
         deckId,
-        q.type,
-        q.topic ?? null,
-        q.prompt,
-        c.choices,
-        c.answer,
-        c.rubric,
         ts,
-        c.skeleton,
-        c.language,
-        q.explanation ?? null,
-        q.answer_regex ?? null,
+        ...CARD_FIELDS.map((f) => columns[f]),
       );
       const deck = this.db.first<{ deck_type: string }>(`SELECT COALESCE(deck_type, 'srs') AS deck_type FROM decks WHERE id = ?`, deckId);
       if (deck && deck.deck_type === 'srs') {
@@ -121,44 +109,18 @@ export class SqlQuestionRepo implements QuestionRepo {
     });
   }
 
+  /** An edit from a form with no explanation box, which keeps the stored one. */
   update(qid: number, q: NewQuestion): void {
-    const c = columnsOf(q);
-    const n = this.db.run(
-      `UPDATE questions
-          SET type = ?, topic = ?, prompt = ?, choices = ?, answer = ?, rubric = ?, skeleton = ?, language = ?, answer_regex = ?
-        WHERE id = ?`,
-      q.type,
-      q.topic ?? null,
-      q.prompt,
-      c.choices,
-      c.answer,
-      c.rubric,
-      c.skeleton,
-      c.language,
-      q.answer_regex ?? null,
-      qid,
-    );
-    if (n === 0) throw new QuestionNotFound(`question ${qid} not found for user`);
+    this.write(qid, q, CARD_FIELDS.filter((f) => f !== 'explanation'));
   }
 
   replace(qid: number, q: NewQuestion): void {
-    const c = columnsOf(q);
-    const n = this.db.run(
-      `UPDATE questions
-          SET type = ?, topic = ?, prompt = ?, choices = ?, answer = ?, rubric = ?, skeleton = ?, language = ?, explanation = ?, answer_regex = ?
-        WHERE id = ?`,
-      q.type,
-      q.topic ?? null,
-      q.prompt,
-      c.choices,
-      c.answer,
-      c.rubric,
-      c.skeleton,
-      c.language,
-      q.explanation ?? null,
-      q.answer_regex ?? null,
-      qid,
-    );
+    this.write(qid, q, CARD_FIELDS);
+  }
+
+  private write(qid: number, q: NewQuestion, fields: readonly (typeof CARD_FIELDS)[number][]): void {
+    const columns = columnsOf(q);
+    const n = this.db.run(`UPDATE questions SET ${fields.map((f) => `${f} = ?`).join(', ')} WHERE id = ?`, ...fields.map((f) => columns[f]), qid);
     if (n === 0) throw new QuestionNotFound(`question ${qid} not found for user`);
   }
 
@@ -182,8 +144,8 @@ export class SqlQuestionRepo implements QuestionRepo {
   listInDeck(deckId: number): DeckCard[] {
     return this.db
       .all(
-        `SELECT q.id, q.type, q.topic, q.prompt, q.suspended,
-                q.answer, q.choices, q.rubric, q.skeleton, q.language, q.answer_regex,
+        `SELECT q.id, q.type, q.prompt, q.suspended, q.answer, q.choices,
+                ${DECK_CARD_FIELDS.map((f) => `q.${f}`).join(', ')},
                 cards.step, cards.next_due, cards.last_review,
                 COUNT(r.id) AS attempts,
                 SUM(CASE WHEN r.result = 'right' THEN 1 ELSE 0 END) AS rights

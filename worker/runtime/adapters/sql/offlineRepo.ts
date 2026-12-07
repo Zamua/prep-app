@@ -1,6 +1,7 @@
 // The offline snapshot reads and the per-item sync writes. Each write is
 // one item's effect in one transaction:
 // the domain write and its ledger row commit together or not at all.
+import { pickOptional } from '../../../domain/cards.js';
 import type { CardRepo, Clock, DeckRepo, OfflineRepo } from '../../../app/ports.js';
 import { DeckNameTaken, SyncItemRejected } from '../../../app/ports.js';
 import type { ReviewResult, SnapshotCard, SnapshotDeck } from '../../../app/entities.js';
@@ -11,6 +12,9 @@ import { refuseOverRowCap } from './caps.js';
 import { decodeChoices } from './questionRepo.js';
 import { Db, type CellStorage } from './storage.js';
 import { isoNow, isoUtc } from './time.js';
+
+/** The optional fields an offline card carries, in the snapshot's order. */
+const SNAPSHOT_FIELDS = ['answer_regex', 'rubric', 'skeleton', 'explanation'] as const;
 
 export class SqlOfflineRepo implements OfflineRepo {
   private readonly db: Db;
@@ -46,8 +50,8 @@ export class SqlOfflineRepo implements OfflineRepo {
   snapshotCards(): SnapshotCard[] {
     return this.db
       .all(
-        `SELECT q.id AS question_id, q.deck_id, q.type, q.prompt, q.choices, q.answer, q.answer_regex, q.rubric,
-                q.skeleton, q.explanation, cards.next_due, cards.stability
+        `SELECT q.id AS question_id, q.deck_id, q.type, q.prompt, q.choices, q.answer,
+                ${SNAPSHOT_FIELDS.map((f) => `q.${f}`).join(', ')}, cards.next_due, cards.stability
            FROM questions q JOIN decks d ON d.id = q.deck_id JOIN cards ON cards.question_id = q.id
           WHERE COALESCE(q.suspended, 0) = 0 AND COALESCE(d.deck_type, 'srs') = 'srs'
           ORDER BY q.id`,
@@ -59,10 +63,7 @@ export class SqlOfflineRepo implements OfflineRepo {
         prompt: String(r['prompt']),
         choices: decodeChoices(r['choices']),
         answer: String(r['answer']),
-        answer_regex: (r['answer_regex'] as string | null) ?? null,
-        rubric: (r['rubric'] as string | null) ?? null,
-        skeleton: (r['skeleton'] as string | null) ?? null,
-        explanation: (r['explanation'] as string | null) ?? null,
+        ...pickOptional(SNAPSHOT_FIELDS, (f) => (r[f] as string | null) ?? null),
         step: stepForStability(r['stability'] == null ? null : Number(r['stability'])),
         next_due: String(r['next_due']),
       }));
