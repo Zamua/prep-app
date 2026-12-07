@@ -277,7 +277,8 @@ behavior with no per-page boilerplate. A page-specific script in
 `static/js/pages/` is for logic that does not generalize.
 
 Hooks added for the content policy: `data-after-success` on an htmx form
-(`close-details`, `mark-suspended`, `unmark-suspended`) and
+(`close-details`), `data-suspends` on the deck page's suspend forms (the
+card flips as the request leaves and back if it fails) and
 `data-confirm` on the forget-device form. `data-account` on `<body>` marks a
 render with an account (guest included); offline sync runs only there.
 
