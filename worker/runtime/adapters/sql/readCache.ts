@@ -14,10 +14,18 @@ import type { CellStorage, Row, Sql, SqlCursor } from './storage.js';
  * statement that deletes rows (a DELETE, or a REPLACE resolving a conflict)
  * writes too. No foreign key acts on update. A test holds this to the schema. */
 export const CASCADES: Readonly<Record<string, readonly string[]>> = {
-  decks: ['questions', 'study_sessions', 'trivia_sessions'],
+  decks: ['deck_card_counts', 'questions', 'study_sessions', 'trivia_sessions'],
   questions: ['cards', 'reviews', 'study_session_answers', 'trivia_queue'],
   study_sessions: ['study_session_answers'],
 };
+
+/** Tables a write to the key table also writes through the schema's triggers.
+ * A test holds this to the schema. */
+export const TRIGGERED: Readonly<Record<string, readonly string[]>> = {
+  questions: ['deck_card_counts'],
+};
+
+const triggered = (tables: readonly string[]): string[] => [...new Set(tables.flatMap((t) => [t, ...(TRIGGERED[t] ?? [])]))];
 
 /** Functions whose answer can change with no write: the clock, the random
  * source, the connection's own counters. A test holds this to SQLite's own
@@ -73,7 +81,7 @@ function classify(sql: string): Statement {
   const write = WRITE.exec(head);
   if (write) {
     const table = (write[1] ?? write[2] ?? write[3] ?? write[4])!.toLowerCase();
-    return { kind: 'write', tables: DELETES.test(head) ? closure(table) : [table] };
+    return { kind: 'write', tables: triggered(DELETES.test(head) ? closure(table) : [table]) };
   }
   return { kind: 'opaque' };
 }

@@ -160,7 +160,7 @@ describe('what a page carries', () => {
         stability: 12.345678901234567,
         difficulty: 5,
         fsrs_state: 2,
-        learning_steps: 0,
+        learning_steps: 0, review_count: 0, right_count: 0, counted_through: 0,
       },
     ]);
   });

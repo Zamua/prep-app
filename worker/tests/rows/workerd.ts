@@ -123,8 +123,11 @@ export class Workerd {
       const insert = `INSERT INTO "${t.name}" (${t.columns.map((c) => `"${c}"`).join(', ')}) VALUES (${t.columns.map(() => '?').join(', ')})`;
       for (const row of t.rows) load.push({ label: '', sql: insert, bindings: row });
     }
+    // Loading the rows already counted some; the snapshot's counters replace them.
+    if (snap.sequences.length) load.push({ label: "", sql: "DELETE FROM sqlite_sequence", bindings: [] });
     for (const s of snap.sequences) load.push({ label: '', sql: 'INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)', bindings: [s.name, s.seq] });
-    for (const sql of snap.indexes) load.push({ label: '', sql, bindings: [] });
+    // Triggers last: the loaded rows already hold what they would have done.
+    for (const sql of [...snap.indexes, ...snap.triggers]) load.push({ label: '', sql, bindings: [] });
     const results = await this.run(cell, [...load, ...statements]);
     const failed = results.map((r, i) => (r[2] ? `${r[2]}: ${[...load, ...statements][i]!.sql.slice(0, 120)}` : null)).filter((e) => e !== null);
     if (failed.length) throw new Error(`replay diverged:\n${failed.slice(0, 5).join('\n')}`);

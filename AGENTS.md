@@ -486,11 +486,25 @@ the tombstone and the profile, every write re-plans the alarm, and every
 rendered page builds `pageContext`, so those reads must seek or walk a
 range bounded by current work (cards due now, one session's answers, a
 `LIMIT`), never a table that grows with history. `tests/rows/` pins the
-study and authoring requests: a plan check that always runs, and
-rows-read ceilings measured by replaying a recorded day in workerd
-(`make rows WORKERD=/path/to/workerd`). The dashboard and the deck page
-still read every card they list, and the deck page every review of those
-cards.
+study and authoring requests, the dashboard and the deck page: a plan
+check that always runs, and rows-read ceilings measured by replaying a
+recording in workerd (`make rows WORKERD=/path/to/workerd`). The deck page
+still lists every card of its deck, and the dashboard still counts a trivia
+deck's mastery from its cards.
+
+**Two counts are kept instead of counted**, and both are derived:
+
+- `deck_card_counts` is maintained by triggers on `questions`, so every
+  insert, delete and move counts itself. It is not a data table: a copy of
+  the data tables rebuilds it, and a cell image restore drops the triggers
+  while it loads. A trigger writes behind the read cache's attribution, so
+  its target belongs in `TRIGGERED` (`readCache.ts`).
+- `cards.review_count` and `right_count` cover the card's reviews up to
+  `counted_through`. The review's own `cards` update folds the rest in, so
+  counting costs no extra row written, and a reader adds whatever lies past
+  `counted_through`. A path that inserts a review need not touch them.
+  Reviews are never deleted apart from their question; one that could be
+  would have to take its count back.
 
 **A user cell keeps what it read.** `runtime/adapters/sql/readCache.ts`
 wraps the cell's storage (the composition root hands `UserCell` the wrapped

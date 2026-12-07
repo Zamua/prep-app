@@ -167,6 +167,18 @@ const STEPS: Record<string, [weight: number, step: Step]> = {
       else expect(expected.has(next!)).toBe(true);
     },
   ],
+  // Reviews that land without moving the card's counters: a restored archive,
+  // and an offline answer older than the card's last review.
+  uncounted: [
+    3,
+    (w, r) => {
+      const qid = pick(r, srsCards(w));
+      if (qid === undefined) return;
+      const result = r() < 0.5 ? 'right' : 'wrong';
+      if (r() < 0.5) w.repos.reviews.importReview(qid, iso(w.clock.now().getTime() - D), result);
+      else w.repos.offline.applyReview(`client-${++w.n}`, qid, result, 'a', new Date(w.clock.now().getTime() - Math.floor(r() * 3) * D), '');
+    },
+  ],
   add: [
     3,
     (w, r) => {
@@ -300,6 +312,21 @@ const STEPS: Record<string, [weight: number, step: Step]> = {
   ],
 };
 
+/** The kept counts against the rows they stand in for. */
+function checkSummaries(w: World): void {
+  const totals = new Map(w.db.all<{ id: number; n: number }>('SELECT deck_id AS id, COUNT(*) AS n FROM questions GROUP BY deck_id').map((t) => [Number(t.id), Number(t.n)]));
+  for (const d of w.repos.decks.listSummaries()) expect(d.total, `deck ${d.id}`).toBe(totals.get(d.id) ?? 0);
+  for (const deck of [...srsDecks(w), ...triviaDecks(w)]) {
+    const counted = w.db.all<{ id: number; attempts: number; rights: number | null }>(
+      `SELECT q.id, COUNT(r.id) AS attempts, SUM(CASE WHEN r.result = 'right' THEN 1 ELSE 0 END) AS rights
+         FROM questions q LEFT JOIN reviews r ON r.question_id = q.id WHERE q.deck_id = ? GROUP BY q.id ORDER BY q.id`,
+      deck,
+    );
+    const shown = w.repos.questions.listInDeck(deck).map((c) => ({ id: c.id, attempts: c.attempts, rights: c.rights }));
+    expect(shown.sort((a, b) => a.id - b.id)).toEqual(counted.map((c) => ({ id: Number(c.id), attempts: Number(c.attempts), rights: c.rights === null ? null : Number(c.rights) })));
+  }
+}
+
 /** `planFirst` alternates which read meets a stale result first. */
 function check(w: World, planFirst = true): void {
   const can = (repos: UserRepos) => canGenerate({ repos, freeTierConfigured: true, jobsEnabled: true });
@@ -315,7 +342,8 @@ function check(w: World, planFirst = true): void {
   both((x) => [x.prefs.getNotificationPrefs(), x.prefs.getActiveByokProvider(), x.prefs.getDesiredRetention(), x.prefs.getEditorInputMode(), x.prefs.getIdBase()]);
   both((x) => [x.cards.countDue(), x.cards.countDue(1), x.cards.countDue(4), x.cards.nextDueMinutes()]);
   both((x) => [x.byok.listProviders(), x.pushSubs.count(), x.notify.countUnseen(), x.jobs.earliestTerminalAt()]);
-  both((x) => x.decks.listNames());
+  both((x) => [x.decks.listNames(), x.decks.listSummaries()]);
+  checkSummaries(w);
   for (const deck of [...srsDecks(w), ...triviaDecks(w)]) {
     both((x) => [x.decks.findName(deck), x.decks.getType(deck), x.cards.nextDueMinutes(deck), x.trivia.queueCounts(deck, { queued: 1, unanswered: 3 }), x.trivia.getActiveSessionForDeck(deck)]);
   }

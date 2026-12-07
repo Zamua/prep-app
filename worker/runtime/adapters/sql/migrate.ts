@@ -1,7 +1,7 @@
 // Versioned, idempotent migrations for each cell class. Every step is
 // re-runnable (IF NOT EXISTS, column checks) and the version is written
 // last, so a step that fails mid-way replays on the next activation.
-import { AUTOINCREMENT_TABLES, DIRECTORY_SCHEMA, JOB_SCHEMA, LIMITER_SCHEMA, READ_INDEXES, USER_SCHEMA } from './schema.js';
+import { AUTOINCREMENT_TABLES, DECK_COUNTS, DIRECTORY_SCHEMA, JOB_SCHEMA, LIMITER_SCHEMA, READ_INDEXES, USER_SCHEMA } from './schema.js';
 import { Db, writeStatement, type Sql, type SqlValue } from './storage.js';
 
 export interface Migration {
@@ -15,6 +15,7 @@ export const USER_MIGRATIONS: readonly Migration[] = [
   { version: 3, apply: addStepResults },
   { version: 4, apply: addLearningSteps },
   { version: 5, apply: (db) => db.script(READ_INDEXES) },
+  { version: 6, apply: addReadSummaries },
 ];
 
 /** The read model `WorkflowRunner.status` answers from, on cells created
@@ -45,6 +46,28 @@ function addStepResults(db: Db): void {
 function addLearningSteps(db: Db): void {
   const has = db.first("SELECT name FROM pragma_table_info('cards') WHERE name = 'learning_steps'");
   if (!has) db.script('ALTER TABLE cards ADD COLUMN learning_steps INTEGER NOT NULL DEFAULT 0');
+}
+
+/**
+ * The counters the dashboard and deck page read instead of every question and
+ * review. A card's counters cover its reviews up to `counted_through`; readers
+ * add whatever lies past it, so a review written without them is still counted.
+ */
+function addReadSummaries(db: Db): void {
+  for (const column of ['review_count', 'right_count', 'counted_through']) {
+    const has = db.first("SELECT name FROM pragma_table_info('cards') WHERE name = ?", column);
+    if (!has) db.script(`ALTER TABLE cards ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`);
+  }
+  db.run(
+    `UPDATE cards SET review_count = a.n, right_count = a.rights, counted_through = a.last
+       FROM (SELECT question_id, COUNT(*) AS n, SUM(result = 'right') AS rights, MAX(id) AS last FROM reviews GROUP BY question_id) AS a
+      WHERE cards.question_id = a.question_id AND cards.counted_through = 0`,
+  );
+  db.script(DECK_COUNTS);
+  db.run(
+    `INSERT INTO deck_card_counts (deck_id, cards) SELECT deck_id, COUNT(*) FROM questions WHERE true GROUP BY deck_id
+       ON CONFLICT(deck_id) DO UPDATE SET cards = excluded.cards`,
+  );
 }
 
 export const JOB_MIGRATIONS: readonly Migration[] = [{ version: 1, apply: (db) => db.script(JOB_SCHEMA) }];
