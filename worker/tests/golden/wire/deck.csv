@@ -1,0 +1,18 @@
+type,topic,prompt,answer,choices,rubric,skeleton,language,answer_regex,explanation
+mcq,geo,Capital of Peru?,Lima,"Lima
+Cusco",,,,,
+multi,,Pick the primes,"[""2"",""3""]","2
+3
+4",,,,,
+multi,,Hand-written multi,"a, b","a
+b",,,,,
+code,,Reverse a list,xs[::-1],,"- slices
+- copies","def rev(xs):
+    ",python,,
+short,,"Odd short, ""quoted"", ünïcode",yes,"yes
+no",r,,,y(es)?,"because
+second line"
+short,,Legacy skeleton,x,,,old,go,,
+essay,,A type no list names,free,,,,,,
+mcq,,Unreadable choices,a,,,,,,
+short,,Bare and suspended,z,,,,,,
