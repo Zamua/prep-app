@@ -12,6 +12,7 @@ import { compose } from '../../runtime/compose.js';
 import type { Env } from '../../runtime/env.js';
 import type { FakeCellStorage } from '../fakes/sqlStorage.js';
 import { mintToken, seed, SEED_USER, type WorkerEnv } from '../api/harness.js';
+import { storedSession } from '../repos/setup.js';
 
 export const NOW = '2026-03-14T15:00:00Z';
 const DAY = 86_400_000;
@@ -112,7 +113,7 @@ export async function buildAccount(state: WorkerEnv, shape: AccountShape = REALI
     clock.at += 600_000;
     const deckId = deckIds[day % deckIds.length]!;
     const sid = await repos.sessions.create(deckId, 'iPhone');
-    let session = repos.sessions.get(sid)!;
+    let session = storedSession(repos, sid)!;
     for (let n = 0; n < shape.reviewsPerDay && session.current_question_id !== null; n++) {
       clock.at += 30_000;
       const qid = session.current_question_id;
@@ -121,9 +122,9 @@ export async function buildAccount(state: WorkerEnv, shape: AccountShape = REALI
         const recorded = repos.reviews.record(qid, result, result === 'right' ? (answers.get(qid)?.answer ?? '') : 'nope');
         repos.sessions.recordAnswerSync(sid, qid, session.version, '', { result }, recorded as unknown as Record<string, unknown>);
       });
-      session = repos.sessions.get(sid)!;
+      session = storedSession(repos, sid)!;
       repos.sessions.advance(sid, session.version);
-      session = repos.sessions.get(sid)!;
+      session = storedSession(repos, sid)!;
     }
     if (day % 3 !== 0) repos.sessions.markCompleted(sid);
   }

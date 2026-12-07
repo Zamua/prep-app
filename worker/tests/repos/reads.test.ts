@@ -7,7 +7,7 @@ import { WORKFLOW_TYPE } from '../../app/jobs/graph.js';
 import { questionsForExport } from '../../app/api/deckIo.js';
 import { Db } from '../../runtime/adapters/sql/storage.js';
 import { DUE_BUCKET } from '../../runtime/adapters/sql/cardRepo.js';
-import { cell, D, H, M, TEST_NOW, type Cell } from './setup.js';
+import { cell, D, H, M, TEST_NOW, type Cell, storedSession } from './setup.js';
 
 const NOW_ISO = '2026-03-14T15:00:00+00:00';
 const iso = (ms: number) => new Date(ms).toISOString().replace('.000Z', '+00:00');
@@ -188,7 +188,7 @@ describe('the reads that stopped scanning', () => {
         const drawn = new Set<number | null>();
         for (let i = 0; i < 40; i++) {
           const sid = await c.repos.sessions.create(deck, 'x');
-          drawn.add(c.repos.sessions.get(sid)!.current_question_id);
+          drawn.add(storedSession(c.repos, sid)!.current_question_id);
         }
         if (expected.size === 0) expect(drawn).toEqual(new Set([null]));
         else if (expected.size <= 3) expect(drawn).toEqual(expected);
@@ -217,13 +217,13 @@ describe('the reads that stopped scanning', () => {
     add(deck, 2 * H);
     const sid = await c.repos.sessions.create(deck, 'x');
     const seen: number[] = [];
-    let s = c.repos.sessions.get(sid)!;
+    let s = storedSession(c.repos, sid)!;
     while (s.current_question_id !== null) {
       const qid = s.current_question_id;
       seen.push(qid);
       const v = c.repos.sessions.recordAnswerSync(sid, qid, s.version, 'a', { result: 'right' }, {});
       c.repos.sessions.advance(sid, v);
-      s = c.repos.sessions.get(sid)!;
+      s = storedSession(c.repos, sid)!;
     }
     expect(new Set(seen.slice(0, 2))).toEqual(new Set([a, b]));
     expect(seen.slice(2)).toEqual([later]);
@@ -260,7 +260,7 @@ describe('the reads that share one statement with a read the request already mad
       for (const deck of c.srs) {
         const sid = await c.repos.sessions.create(deck, 'x');
         const old = new Db(c.storage.sql).first('SELECT version, deck_id, status, state, current_question_id FROM study_sessions WHERE id = ?', sid)!;
-        const s = c.repos.sessions.get(sid)!;
+        const s = storedSession(c.repos, sid)!;
         expect({ version: s.version, deck_id: s.deck_id, status: s.status, state: s.state, current_question_id: s.current_question_id }).toEqual({
           version: Number(old['version']),
           deck_id: Number(old['deck_id']),

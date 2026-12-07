@@ -151,10 +151,13 @@ function picked(card: { id: number; skeleton: string | null } | null): Session {
   return card === null ? { kind: 'completed' } : { kind: 'awaiting', questionId: card.id, draft: card.skeleton || '' };
 }
 
+export type SessionStatus = 'active' | 'completed' | 'abandoned';
+export type SessionState = 'awaiting-answer' | 'grading' | 'showing-result';
+
 /** The columns a session row stores its lifecycle in. */
 export interface SessionColumns {
-  status: string;
-  state: string;
+  status: SessionStatus;
+  state: SessionState;
   current_question_id: number | null;
   current_draft: string | null;
   current_grading_workflow_id: string | null;

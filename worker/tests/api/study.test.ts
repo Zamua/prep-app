@@ -7,7 +7,7 @@ import { RunnerUnavailable, StaleVersionError, type GradeAnswerInput, type Workf
 import { parseAuthor, parseBegin, parseDraft, parseSnooze, parseSubmit, parseVersion } from '../../app/study/requests.js';
 import { RequestValidationError } from '../../app/validation.js';
 import { keyedGradeId } from '../../domain/jobs/ids.js';
-import { cell, MutableClock, TEST_NOW } from '../repos/setup.js';
+import { cell, MutableClock, TEST_NOW, storedSession } from '../repos/setup.js';
 
 const IDLE = { signal: async () => null, status: async () => null, terminate: async () => {} };
 
@@ -70,7 +70,7 @@ describe('a submission body', () => {
     const deck = d.repos.decks.create('capitals');
     const qid = d.repos.questions.add(deck, { type: 'short', prompt: 'Capital of Peru?', answer: 'Lima' });
     const sid = await d.repos.sessions.create(deck, 'test');
-    const version = d.repos.sessions.get(sid)!.version;
+    const version = storedSession(d.repos, sid)!.version;
     expect(await refusal(() => api.deckSubmit(d, 'capitals', { question_id: 'abc', answer: 'Lima' }))).toEqual([['int_type', ['body', 'question_id']]]);
     expect(await refusal(() => api.deckSubmit(d, 'capitals', { question_id: 1.5, answer: 'Lima' }))).toEqual([['int_type', ['body', 'question_id']]]);
     expect(await refusal(() => api.deckSubmit(d, 'capitals', { answer: 'Lima' }))).toEqual([['missing', ['body', 'question_id']]]);
@@ -85,14 +85,14 @@ describe('a submission body', () => {
     const deck = d.repos.decks.create('capitals');
     const qid = d.repos.questions.add(deck, { type: 'short', prompt: 'Capital of Peru?', answer: 'Lima' });
     const sid = await d.repos.sessions.create(deck, 'test');
-    const version = d.repos.sessions.get(sid)!.version;
+    const version = storedSession(d.repos, sid)!.version;
     api.sessionDraft(d, sid, { version, draft: 'Li' });
-    const saved = d.repos.sessions.get(sid)!;
+    const saved = storedSession(d.repos, sid)!;
     const at = (key: string, type: string) => [[type, ['body', key]]];
     expect(await refusal(() => api.sessionDraft(d, sid, { version: saved.version, draft: 5 }))).toEqual(at('draft', 'string_type'));
-    expect(d.repos.sessions.get(sid)).toEqual(saved);
+    expect(storedSession(d.repos, sid)).toEqual(saved);
     expect(await refusal(() => api.begin(d, 'capitals', { fresh: 'false' }))).toEqual(at('fresh', 'bool_type'));
-    expect(d.repos.sessions.get(sid)).toEqual(saved);
+    expect(storedSession(d.repos, sid)).toEqual(saved);
     expect(await refusal(() => api.deckSubmit(d, 'capitals', { question_id: qid, answer: 5 }))).toEqual(at('answer', 'string_type'));
     expect(await refusal(() => api.deckSubmit(d, 'capitals', { question_id: qid, idk: 'false' }))).toEqual(at('idk', 'bool_type'));
     expect(await refusal(() => api.authorCard(d, { prompt: {}, answer: 'x', deck_id: deck }))).toEqual(at('prompt', 'string_type'));
@@ -133,7 +133,7 @@ describe('a free-text submission', () => {
     const deck = d.repos.decks.create('capitals');
     const qid = d.repos.questions.add(deck, { type: 'short', prompt: 'Capital of Peru?', answer: 'Lima' });
     const sid = await d.repos.sessions.create(deck, 'test');
-    const session = d.repos.sessions.get(sid)!;
+    const session = storedSession(d.repos, sid)!;
     d.repos.sessions.updateDraft(sid, 'newer answer', session.version);
 
     const result = await api.sessionSubmit(d, sid, {
@@ -184,7 +184,7 @@ describe('a session grade start', () => {
     const deck = d.repos.decks.create('capitals');
     const qid = d.repos.questions.add(deck, { type: 'short', prompt: 'Capital of Peru?', answer: 'Lima' });
     sid = await d.repos.sessions.create(deck, 'test');
-    const version = d.repos.sessions.get(sid)!.version;
+    const version = storedSession(d.repos, sid)!.version;
     const submit = () => api.sessionSubmit(d, sid, { question_id: qid, version, answer: 'Lima', idk: false });
     return { d, qid, sid, version, submit };
   }
@@ -209,7 +209,7 @@ describe('a session grade start', () => {
     const result = await submit();
 
     expect(result).toMatchObject({ json: { pending: { workflow_id: started[0] } } });
-    expect(d.repos.sessions.get(sid)).toMatchObject({ state: 'grading', current_grading_workflow_id: started[0] });
+    expect(storedSession(d.repos, sid)).toMatchObject({ state: 'grading', current_grading_workflow_id: started[0] });
     expect(interleaved).toBeInstanceOf(StaleVersionError);
   });
 
@@ -219,7 +219,7 @@ describe('a session grade start', () => {
     const result = (await submit()) as { json: { selfGrade?: boolean; session: { version: number } } };
 
     expect(result.json.selfGrade).toBe(true);
-    expect(d.repos.sessions.get(sid)).toMatchObject({ state: 'awaiting-answer', current_grading_workflow_id: null, version: result.json.session.version });
+    expect(storedSession(d.repos, sid)).toMatchObject({ state: 'awaiting-answer', current_grading_workflow_id: null, version: result.json.session.version });
     const recorded = await api.sessionSubmit(d, sid, { question_id: qid, version: result.json.session.version, answer: 'Lima', verdict: 'right' });
     expect(recorded).toMatchObject({ json: { verdict: 'right' } });
   });
@@ -235,7 +235,7 @@ describe('a session grade start', () => {
     }));
 
     expect(await submit()).toMatchObject({ status: 502, json: { error: { code: 'grading_start_failed' } } });
-    expect(d.repos.sessions.get(sid)).toMatchObject({ state: 'grading', current_grading_workflow_id: keyedGradeId(qid, `${sid}v${version}`) });
+    expect(storedSession(d.repos, sid)).toMatchObject({ state: 'grading', current_grading_workflow_id: keyedGradeId(qid, `${sid}v${version}`) });
     expect(await submit()).toMatchObject({ status: 409 });
     expect(keys).toHaveLength(1);
   });
@@ -250,15 +250,15 @@ describe('the moves a session refuses', () => {
     const deck = d.repos.decks.create('capitals');
     for (let i = 0; i < cards; i++) d.repos.questions.add(deck, { type: 'short', prompt: `Capital ${i}?`, answer: `City ${i}` });
     const sid = await d.repos.sessions.create(deck, 'test');
-    return { d, sid, session: () => d.repos.sessions.get(sid)! };
+    return { d, sid, session: () => storedSession(d.repos, sid)! };
   }
 
   /** Answers the current card Right, leaving the session on its result. */
   async function answered(d: study.StudyDeps, sid: string): Promise<number> {
-    const s = d.repos.sessions.get(sid)!;
+    const s = storedSession(d.repos, sid)!;
     const q = d.repos.questions.get(s.current_question_id!)!;
     const result = (await api.sessionSubmit(d, sid, { question_id: q.id, version: s.version, answer: q.answer, verdict: 'right' })) as { json: { session: { version: number } } };
-    expect(d.repos.sessions.get(sid)!.state).toBe('showing-result');
+    expect(storedSession(d.repos, sid)!.state).toBe('showing-result');
     return result.json.session.version;
   }
 

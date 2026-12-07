@@ -1,5 +1,6 @@
 // One migrated user cell's repositories over fake storage, on the pinned clock.
 import type { Clock, Random, UserRepos } from '../../app/ports.js';
+import { columnsOf } from '../../domain/study/session.js';
 import { FixedClock } from '../../runtime/adapters/clock.js';
 import { SeededRandom, SeededSessionIds } from '../../runtime/adapters/random.js';
 import { migrate, SqlTestPins, USER_MIGRATIONS, userRepos } from '../../runtime/adapters/sql/index.js';
@@ -56,3 +57,9 @@ export const D = 86_400_000;
 export const M = 60_000;
 
 export { FixedClock };
+
+/** A session beside the lifecycle columns its state is stored as. */
+export function storedSession(repos: UserRepos, sid: string) {
+  const s = repos.sessions.get(sid);
+  return s === null ? null : { ...columnsOf(s.lifecycle), ...s };
+}

@@ -8,7 +8,6 @@
 import { grade, GradingError, UnsupportedQuestionType } from '../../domain/grading/index.js';
 import { AnswerJsonError } from '../../domain/grading/answerJson.js';
 import { deviceLabelFromUa } from '../../domain/study/device.js';
-import { sessionOf } from '../../domain/study/session.js';
 import { keyedGradeId } from '../../domain/jobs/ids.js';
 import { gradeCard } from '../../domain/jobs/snapshot.js';
 import { DurationError, parseUntil } from '../durations.js';
@@ -159,7 +158,7 @@ function sessionView(deps: StudyDeps, s: StudySession): ApiResult {
   const { repos } = deps;
   const deckName = repos.decks.findName(s.deck_id) || '';
   const payload = sessionPayload(s, deckName);
-  const state = sessionOf(s);
+  const state = s.lifecycle;
   switch (state.kind) {
     case 'abandoned':
       return json({ ended: { reason: 'abandoned' }, session: payload });
