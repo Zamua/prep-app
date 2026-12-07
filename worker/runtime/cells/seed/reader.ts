@@ -64,14 +64,14 @@ export async function profileReader(ctx: SeedContext): Promise<Record<string, un
     title: '3 cards due in World Capitals',
     body: 'Canberra, Nairobi and two more are waiting.',
     url: '/study/world-capitals',
-    source: 'digest',
+    source: 'srs-digest',
   });
   pins.notificationSentAt(n1, at({ hours: -3 }));
   const n2 = repos.notify.append({
     title: 'Distributed Systems is ready',
     body: 'One card came due while you were away.',
     url: '/study/distributed-systems',
-    source: 'when-ready',
+    source: 'srs-when-ready',
   });
   pins.notificationSentAt(n2, at({ days: -1 }));
 

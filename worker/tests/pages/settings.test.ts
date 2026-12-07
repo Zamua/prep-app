@@ -33,8 +33,8 @@ describe('the settings pages as seeded', () => {
     expect((await h.get('/notify/log')).status).toBe(200);
     expect(h.rendered()?.template).toBe('notify/log.html');
     expect(h.rendered()?.context['entries']).toMatchObject([
-      { title: '3 cards due in World Capitals', source: 'digest', url: '/study/world-capitals' },
-      { title: 'Distributed Systems is ready', source: 'when-ready', url: '/study/distributed-systems' },
+      { title: '3 cards due in World Capitals', source: 'srs-digest', url: '/study/world-capitals' },
+      { title: 'Distributed Systems is ready', source: 'srs-when-ready', url: '/study/distributed-systems' },
     ]);
   });
 

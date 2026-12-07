@@ -1,5 +1,6 @@
 // The `profile` row: one per cell, read as the `user` object the templates
 // and the API both spell out.
+import { NOTIFY_MODES } from '../../../domain/notify/wake.js';
 import type { Clock, PrefsRepo } from '../../../app/ports.js';
 import {
   DEFAULT_EDITOR_INPUT_MODE,
@@ -107,7 +108,9 @@ export class SqlPrefsRepo implements PrefsRepo {
   getNotificationPrefs(): NotificationPrefs {
     const raw = this.row()?.['notification_prefs'] as string | null | undefined;
     const saved = raw ? (JSON.parse(raw) as Partial<NotificationPrefs>) : {};
-    return { ...DEFAULT_NOTIFICATION_PREFS, ...saved };
+    const prefs = { ...DEFAULT_NOTIFICATION_PREFS, ...saved };
+    // An unrecognized mode schedules nothing, which is what `off` says.
+    return (NOTIFY_MODES as readonly string[]).includes(prefs.mode) ? prefs : { ...prefs, mode: 'off' };
   }
 
   setNotificationPrefs(prefs: NotificationPrefs): void {

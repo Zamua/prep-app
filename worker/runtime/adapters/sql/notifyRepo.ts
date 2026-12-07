@@ -1,6 +1,6 @@
 // `notifications_log` and `push_subscriptions`.
 import type { Clock, NotifyRepo, PushSubRepo } from '../../../app/ports.js';
-import type { NotificationLogEntry, PushSubscription } from '../../../app/entities.js';
+import type { NotificationLogEntry, NotificationSource, PushSubscription } from '../../../app/entities.js';
 import { Db, type CellStorage } from './storage.js';
 import { isoNow, isoSeconds } from './time.js';
 
@@ -14,7 +14,7 @@ export class SqlNotifyRepo implements NotifyRepo {
     this.db = new Db(storage.sql);
   }
 
-  append(entry: { title: string; body: string; url: string; source: string }): number {
+  append(entry: { title: string; body: string; url: string; source: NotificationSource }): number {
     return this.db.insert(
       'INSERT INTO notifications_log (sent_at, title, body, url, source) VALUES (?, ?, ?, ?, ?)',
       isoSeconds(this.clock.now()),

@@ -114,7 +114,7 @@ describe('the counts the cell caps before planning', () => {
     const thresholds = [-1, 0, 1, 2.5, 3, 10];
     // 08:00, 09:00 (the digest hour) and 09:30 in the default zone.
     const hours = [NOW, new Date(NOW.getTime() + H), new Date(NOW.getTime() + H + 30 * M)];
-    for (const mode of ['off', 'digest', 'when-ready']) {
+    for (const mode of ['off', 'digest', 'when-ready'] as const) {
       for (const threshold of thresholds) {
         for (const hasPushDevice of [true, false]) {
           for (const due of [0, 1, 2, 3, 4, 11]) {

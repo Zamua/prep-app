@@ -42,7 +42,10 @@ import type {
   SnapshotCard,
   SnapshotDeck,
   StudySession,
+  NotificationSource,
+  ReviewSyncStatus,
   SyncOutcome,
+  SyncStatus,
   Tombstone,
   TombstoneReason,
   TriviaDeckStats,
@@ -278,7 +281,7 @@ export interface TriviaRepo {
 }
 
 export interface NotifyRepo {
-  append(entry: { title: string; body: string; url: string; source: string }): number;
+  append(entry: { title: string; body: string; url: string; source: NotificationSource }): number;
   listRecent(limit?: number): NotificationLogEntry[];
   countUnseen(): number;
   markAllSeen(): void;
@@ -313,7 +316,7 @@ export interface IdempotencyRepo {
   findGrading(key: string): CardState | null;
   recordGrading(key: string, questionId: number, state: CardState): void;
   findSync(clientId: string): SyncOutcome | null;
-  recordSync(clientId: string, kind: 'card' | 'review', status: string, questionId: number | null): void;
+  recordSync(clientId: string, kind: SyncOutcome['kind'], status: SyncStatus, questionId: number | null): void;
   findQuestion(key: string): number | null;
   recordQuestion(key: string, questionId: number): void;
   /** A whole write step's result, for a step whose ops are not each keyed on
@@ -382,7 +385,7 @@ export interface OfflineRepo {
   /** Throws `SyncItemRejected` for an unknown or non-SRS deck. */
   createCard(clientId: string, deckId: number, prompt: string, answer: string, answerRegex: string | null): number;
   /** 'applied' or 'logged_no_reschedule'; throws `SyncItemRejected` for an unknown question. */
-  applyReview(clientId: string, questionId: number, verdict: ReviewResult, userAnswer: string, reviewedAt: Date, notes: string): string;
+  applyReview(clientId: string, questionId: number, verdict: ReviewResult, userAnswer: string, reviewedAt: Date, notes: string): ReviewSyncStatus;
 }
 
 export interface ExportRepo {

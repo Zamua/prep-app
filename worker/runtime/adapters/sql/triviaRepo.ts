@@ -19,7 +19,7 @@ function rowToTriviaSession(r: Row): TriviaSession {
     deck_id: Number(r['deck_id']),
     started_at: String(r['started_at']),
     last_active: String(r['last_active']),
-    status: String(r['status']),
+    status: r['status'] as TriviaSession['status'],
     queue: parseCardIds(r['queue'] as string),
     done: parseDone(r['done'] as string) as DoneItem[],
   };

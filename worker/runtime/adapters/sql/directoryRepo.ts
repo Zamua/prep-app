@@ -126,7 +126,7 @@ export class SqlDirectoryRepo {
       target_user_id: String(r['target_user_id']),
       started_at: String(r['started_at']),
       completed_at: (r['completed_at'] as string | null) ?? null,
-      status: String(r['status']),
+      status: r['status'] as MergeAudit['status'],
       counts: r['counts'] ? (JSON.parse(String(r['counts'])) as Record<string, number>) : null,
       error: (r['error'] as string | null) ?? null,
     };
