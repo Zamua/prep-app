@@ -8,18 +8,14 @@
 // argument bounds both directions and the heaviest account is compared a
 // bounded page at a time. `columns` narrows a page to the fields a check
 // actually reads: tier 1 wants keys, not 50,000 review bodies.
+import type { Directory, Limiter, UserCellRpc } from '../../app/ports.js';
+import type { DumpPageRpc } from '../cells/rpc.js';
 import type { Composition } from '../compose.js';
-import { UnknownTable, type DumpPage } from '../storage.js';
+import { UnknownTable } from '../storage.js';
 import { migrationGate, MIGRATE_PREFIX } from './migrate.js';
 
 export const DUMP_PATH = `${MIGRATE_PREFIX}/dump`;
 export const MAX_DUMP_ROWS = 2000;
-
-/** The paged read every cell class answers; no port declares it because
- * nothing in the app reads it. */
-interface MigrationDump {
-  dumpPage(table: string, after: number | null, limit: number, columns: readonly string[] | null): Promise<DumpPage>;
-}
 
 const DIRECTORY_CELL = 'directory';
 const LIMITER_CELL = 'limiter';
@@ -64,11 +60,11 @@ export async function serveMigrateDump(request: Request, url: URL, c: Compositio
   }
 }
 
-function cellFor(c: Composition, cell: string | null, user: string | null): MigrationDump | null {
-  if (cell === DIRECTORY_CELL) return c.directory as unknown as MigrationDump;
-  if (cell === LIMITER_CELL) return c.limiter as unknown as MigrationDump;
+function cellFor(c: Composition, cell: string | null, user: string | null): DumpPageRpc | null {
+  if (cell === DIRECTORY_CELL) return c.directory as Directory & DumpPageRpc;
+  if (cell === LIMITER_CELL) return c.limiter as Limiter & DumpPageRpc;
   if (cell) return null;
-  return c.userCells.cell(user!) as unknown as MigrationDump;
+  return c.userCells.cell(user!) as UserCellRpc & DumpPageRpc;
 }
 
 /** `undefined` for a value that is present and unusable, `null` for absent:

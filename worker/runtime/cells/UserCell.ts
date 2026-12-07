@@ -42,6 +42,7 @@ import { CELL_ROUTES } from './routes/all.js';
 import * as seedCell from './seed/cell.js';
 import { parseCellImage, type CellImage, type ImageRestore } from '../../domain/cellImage.js';
 import { applyImage, imageOf } from './image.js';
+import type { DumpPageRpc, ImageRpc } from './rpc.js';
 
 /** A profile with no rows: the seed wipes and returns `{}`. */
 /** What the partials render for a job whose record no longer answers. */
@@ -76,7 +77,7 @@ const ALARM_FLOOR_MS = 1;
  */
 const TICK_MS = 300_000;
 
-export class UserCell extends DurableObject<Env> implements UserCellRpc, seedCell.SeedRpc {
+export class UserCell extends DurableObject<Env> implements UserCellRpc, seedCell.SeedRpc, DumpPageRpc, ImageRpc {
   private readonly c: Composition;
   private readonly storage: ReadCachedStorage;
 

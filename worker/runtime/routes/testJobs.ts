@@ -8,7 +8,8 @@
 // the ledger, and this endpoint starts one, signals it, and reads back the
 // rows an assertion needs.
 import type { SeedRpc } from '../cells/seed/cell.js';
-import type { JobCellRpc } from '../../app/ports.js';
+import type { JobCellRpc, UserCellRpc } from '../../app/ports.js';
+import type { WipeRpc } from '../cells/rpc.js';
 import type { Composition } from '../compose.js';
 import type { Env } from '../env.js';
 import { refuseWithoutInternalToken } from '../internalToken.js';
@@ -33,19 +34,13 @@ interface AbandonBody {
   owner?: unknown;
 }
 
-/** The two test-only resets, which no port declares: a job cell empties
- * itself, and an owner drops what a deleted execution left behind. */
-interface JobReset {
-  wipe(): Promise<void>;
-}
-
 /** Null when the path is not one of ours, so the caller falls through. */
 export async function serveTestJobs(request: Request, url: URL, env: Env, c: Composition, at: string): Promise<Response | null> {
   if (!c.testMode || !url.pathname.startsWith(TEST_JOB_PREFIX)) return null;
   const refused = refuseWithoutInternalToken(request, c.internalToken);
   if (refused) return refused;
 
-  const cell = (id: string): JobCellRpc => env.JOB.get(env.JOB.idFromName(id)) as unknown as JobCellRpc;
+  const cell = (id: string) => env.JOB.get(env.JOB.idFromName(id)) as unknown as JobCellRpc & WipeRpc;
   const rest = url.pathname.slice(TEST_JOB_PREFIX.length);
 
   if (request.method === 'POST' && rest === '/start') {
@@ -81,8 +76,8 @@ export async function serveTestJobs(request: Request, url: URL, env: Env, c: Com
   if (request.method === 'POST' && rest === '/abandon') {
     const body = (await request.json()) as AbandonBody;
     if (typeof body.id !== 'string' || typeof body.owner !== 'string') return Response.json({ detail: 'id and owner are required' }, { status: 422 });
-    await (cell(body.id) as unknown as JobReset).wipe();
-    await (c.userCells.cell(body.owner) as unknown as SeedRpc).forgetJob(body.id, at);
+    await cell(body.id).wipe();
+    await (c.userCells.cell(body.owner) as UserCellRpc & SeedRpc).forgetJob(body.id, at);
     return Response.json({ abandoned: body.id });
   }
 
