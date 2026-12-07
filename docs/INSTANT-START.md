@@ -285,7 +285,9 @@ entry is client-supplied and must never be the limiter key. Header
 selection is the router's; the keying is `domain/instant/ip.ts`:
 
 - Reads the header named by `PREP_CLIENT_IP_HEADER` (default
-  `x-real-ip`, the ingress-set header on both public deploys).
+  `x-real-ip`, for an ingress that sets it). On Cloudflare Workers set it
+  to `cf-connecting-ip`: Cloudflare writes that header itself, while
+  `x-real-ip` passes through whatever the client sent.
 - `PREP_CLIENT_IP_HEADER=x-forwarded-for-last` selects the LAST
   `X-Forwarded-For` entry (the one appended by the trusted ingress)
   for ingress setups that append rather than overwrite.

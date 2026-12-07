@@ -6,6 +6,7 @@
 // held past the call: a revoked credential stops the next step because the
 // config is read again for it.
 import { BYOK_UNUSABLE, NO_FUNDING } from '../../../app/agent/funding.js';
+import { MeteredAgent, type FreeTierAllowance } from '../../../app/agent/freeTierBudget.js';
 import { AgentUnavailable, type AgentConfig, type AgentPort, type AgentRequest, type Cipher } from '../../../app/ports.js';
 import { byokAgent } from './byok.js';
 import { FreeTierAgent, freeTierConfig, type FreeTierEnv } from './freeTier.js';
@@ -52,16 +53,26 @@ export async function agentFor(config: AgentConfig, deps: SelectDeps): Promise<A
   return free ? new FreeTierAgent(free, deps.warn) : new RefusingAgent(NO_FUNDING);
 }
 
+/** Whose budget a shared-tier call spends, and from where. */
+export interface Meter {
+  allowance: FreeTierAllowance;
+  site: string;
+}
+
 /** The port a cell holds: it resolves the credential per call, never across
- * activations, so a key revoked mid-job stops the step after it. */
+ * activations, so a key revoked mid-job stops the step after it. A call the
+ * shared tier funds goes through the owner's budget first. */
 export class SelectedAgent implements AgentPort {
   constructor(
     private readonly load: () => AgentConfig | Promise<AgentConfig>,
     private readonly deps: SelectDeps,
+    private readonly meter: Meter,
   ) {}
 
   async complete(request: AgentRequest): Promise<string> {
-    const agent = await agentFor(await this.load(), this.deps);
-    return agent.complete(request);
+    const config = await this.load();
+    const agent = await agentFor(config, this.deps);
+    if (config.tier !== 'free' || agent instanceof RefusingAgent) return agent.complete(request);
+    return new MeteredAgent(agent, this.meter.allowance, this.meter.site).complete(request);
   }
 }

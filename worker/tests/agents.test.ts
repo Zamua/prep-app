@@ -12,12 +12,16 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { agentConfig, ANON_NO_AGENT, BYOK_UNUSABLE, FREE_TIER_MAX_CARDS_PER_CALL, fundingTier, NO_FUNDING, requireFundedWorkflow } from '../app/agent/funding.js';
-import { AgentBudgetExhausted, AgentBusy, AgentTimeout, AgentUnavailable, type AgentConfig, type Cipher, type UserRepos } from '../app/ports.js';
+import { AgentBudgetExhausted, AgentBusy, AgentTimeout, AgentUnavailable, type AgentConfig, type Cipher, type FreeTierLedger, type UserRepos } from '../app/ports.js';
 import { AnthropicAgent } from '../runtime/adapters/agents/anthropic.js';
 import { byokAgent, BYOK_MAX_OUTPUT_TOKENS, UnsupportedProvider } from '../runtime/adapters/agents/byok.js';
 import { FREE_TIER_MAX_OUTPUT_TOKENS, FreeTierAgent, freeTierConfig, INSTANT_MAX_OUTPUT_TOKENS } from '../runtime/adapters/agents/freeTier.js';
 import { InvalidKeyShape, messagesFor, OpenAICompatAgent, scrubExtraBody } from '../runtime/adapters/agents/openaiCompat.js';
 import { agentFor, DEFAULT_TIMEOUT_MS, RefusingAgent, SelectedAgent } from '../runtime/adapters/agents/select.js';
+import { MeteredAgent } from '../app/agent/freeTierBudget.js';
+import { DEFAULT_CALL_LIMITS, GLOBAL_DAY_LIMIT, GLOBAL_MINUTE_LIMIT, USER_DAY_LIMIT } from '../domain/freeTierBudget.js';
+import { isoUtc } from '../domain/time.js';
+import { fakeAllowance, FakeFreeTierLedger } from './fakes/cells.js';
 
 const WORKER = new URL('..', import.meta.url).pathname;
 const LLM_FIXTURES = join(WORKER, 'tests', 'fixtures', 'llm');
@@ -314,9 +318,25 @@ describe('which credential funds a call', () => {
     expect(fundingTier(fakeRepos({ listThrows: true }), true)).toBe('byok');
   });
 
-  it('refuses a start no tier would fund', () => {
-    expect(() => requireFundedWorkflow(fakeRepos(), false)).toThrow(NO_FUNDING);
-    expect(() => requireFundedWorkflow(fakeRepos(), true)).not.toThrow();
+  it('refuses a start no tier would fund', async () => {
+    await expect(requireFundedWorkflow(fakeRepos(), false, fakeAllowance())).rejects.toThrow(NO_FUNDING);
+    await expect(requireFundedWorkflow(fakeRepos(), true, fakeAllowance())).resolves.toBeUndefined();
+  });
+
+  it("refuses a shared-tier start the owner's budget would refuse", async () => {
+    const ledger = new FakeFreeTierLedger({ ...DEFAULT_CALL_LIMITS, perUserPerDay: 1 });
+    const allowance = fakeAllowance({ ledger });
+    await ledger.reserveCall({ userId: allowance.owner, site: 'job', at: isoUtc(allowance.now()) });
+    const refused = requireFundedWorkflow(fakeRepos(), true, allowance);
+    await expect(refused).rejects.toBeInstanceOf(AgentBudgetExhausted);
+    await expect(requireFundedWorkflow(fakeRepos(), true, allowance)).rejects.toThrow(USER_DAY_LIMIT);
+    // An owner's own key never reads the shared ledger.
+    await expect(requireFundedWorkflow(fakeRepos({ providers: ['openai-api'] }), true, allowance)).resolves.toBeUndefined();
+  });
+
+  it('refuses a shared-tier start when the ledger cannot be asked', async () => {
+    const down = { ...new FakeFreeTierLedger(), checkCall: async () => { throw new Error('unreachable'); } } as unknown as FreeTierLedger;
+    await expect(requireFundedWorkflow(fakeRepos(), true, fakeAllowance({ ledger: down }))).rejects.toBeInstanceOf(AgentBusy);
   });
 
   it("caps a shared-tier generation and leaves an owner's own key alone", () => {
@@ -379,13 +399,68 @@ describe('which credential funds a call', () => {
     const agent = new SelectedAgent(() => {
       reads.push(reads.length);
       return config;
-    }, deps);
+    }, deps, { allowance: fakeAllowance(), site: 'cell' });
     await agent.complete({ system: '', user: 'one' });
     config = { tier: 'none', reason: BYOK_UNUSABLE };
     await expect(agent.complete({ system: '', user: 'two' })).rejects.toThrow(BYOK_UNUSABLE);
     expect(reads).toHaveLength(2);
     expect(sent).toHaveLength(1);
     expect(sent[0]!.headers['Authorization']).toBe('Bearer sk-first');
+  });
+
+  it("meters every shared-tier call against the owner's budget, and only those", async () => {
+    const sent = captureFetch(() => ok('answer'));
+    const ledger = new FakeFreeTierLedger({ ...DEFAULT_CALL_LIMITS, perUserPerDay: 2 });
+    let config: AgentConfig = { tier: 'free' };
+    const agent = new SelectedAgent(() => config, deps, { allowance: fakeAllowance({ ledger }), site: 'expand' });
+    await agent.complete({ system: '', user: 'one' });
+    await agent.complete({ system: '', user: 'two' });
+    expect(ledger.rows.map((r) => [r.site, r.outcome])).toEqual([['expand', 'ok'], ['expand', 'ok']]);
+    // The third call never reaches the upstream.
+    await expect(agent.complete({ system: '', user: 'three' })).rejects.toThrow(USER_DAY_LIMIT);
+    expect(sent).toHaveLength(2);
+    // An owner's own key is theirs to spend.
+    config = { tier: 'byok', provider: 'openai-api', ciphertext: 'sk-own' };
+    await agent.complete({ system: '', user: 'four' });
+    expect(sent).toHaveLength(3);
+    expect(ledger.rows).toHaveLength(2);
+  });
+
+  it('records what a failed shared-tier call cost', async () => {
+    const ledger = new FakeFreeTierLedger();
+    const meter = { allowance: fakeAllowance({ ledger }), site: 'grade' };
+    const busy = new MeteredAgent({ complete: async () => { throw new AgentBusy('upstream 429'); } }, meter.allowance, meter.site);
+    await expect(busy.complete({ system: '', user: 'p' })).rejects.toBeInstanceOf(AgentBusy);
+    const broken = new MeteredAgent({ complete: async () => { throw new Error('bad json'); } }, meter.allowance, meter.site);
+    await expect(broken.complete({ system: '', user: 'p' })).rejects.toThrow('bad json');
+    const slow = new MeteredAgent({ complete: async () => { throw new AgentTimeout('timed out'); } }, meter.allowance, meter.site);
+    await expect(slow.complete({ system: '', user: 'p' })).rejects.toBeInstanceOf(AgentTimeout);
+    expect(ledger.rows.map((r) => r.outcome)).toEqual(['failed_free', 'failed_spent', 'failed_spent']);
+  });
+
+  it('fails a shared-tier call closed when the ledger cannot be asked', async () => {
+    let called = false;
+    const down = { reserveCall: async () => { throw new Error('unreachable'); } } as unknown as FreeTierLedger;
+    const agent = new MeteredAgent({ complete: async () => { called = true; return 'x'; } }, fakeAllowance({ ledger: down }), 'cell');
+    await expect(agent.complete({ system: '', user: 'p' })).rejects.toBeInstanceOf(AgentBusy);
+    expect(called).toBe(false);
+  });
+
+  it('trips the global breakers for every owner', async () => {
+    const ledger = new FakeFreeTierLedger({ perUserPerDay: 100, globalPerDay: 3, globalPerMinute: 2 });
+    const echo = { complete: async () => 'x' };
+    const at = (owner: string, now: Date) => new MeteredAgent(echo, fakeAllowance({ ledger, owner, now }), 'job');
+    const t0 = new Date('2026-03-14T12:00:00Z');
+    await at('a', t0).complete({ system: '', user: 'p' });
+    await at('b', t0).complete({ system: '', user: 'p' });
+    // Contention: a minute later it passes.
+    await expect(at('c', t0).complete({ system: '', user: 'p' })).rejects.toThrow(GLOBAL_MINUTE_LIMIT);
+    const t1 = new Date(t0.getTime() + 61_000);
+    await at('c', t1).complete({ system: '', user: 'p' });
+    // The day breaker: nobody passes until rows age out.
+    const refused = at('d', new Date(t1.getTime() + 61_000)).complete({ system: '', user: 'p' });
+    await expect(refused).rejects.toBeInstanceOf(AgentBudgetExhausted);
+    await expect(at('d', new Date(t1.getTime() + 61_000)).complete({ system: '', user: 'p' })).rejects.toThrow(GLOBAL_DAY_LIMIT);
   });
 
   it("bounds a call by the caller's deadline as well as its own", async () => {

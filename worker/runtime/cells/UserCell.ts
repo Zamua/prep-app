@@ -99,12 +99,13 @@ export class UserCell extends DurableObject<Env> implements UserCellRpc, seedCel
   }
 
   /** Everything a handler needs beyond its repositories, from the one root. */
-  private ports(request: Request, subject: string, repos: UserRepos): CellPorts {
+  private ports(request: Request, subject: string, repos: UserRepos, clock: Clock): CellPorts {
     const c = this.c;
+    const freeTier = c.freeTierAllowance(subject, () => clock.now());
     return {
       random: c.randoms.tokens,
       hasher: c.hasher,
-      agent: c.agentFor(() => agentConfigFor(repos, c.freeTierConfigured)),
+      agent: c.agentFor(() => agentConfigFor(repos, c.freeTierConfigured), { allowance: freeTier, site: 'cell' }),
       runner: c.runner({ owner: subject, repos }),
       cipher: c.cipher,
       openRouter: c.openRouter,
@@ -115,6 +116,7 @@ export class UserCell extends DurableObject<Env> implements UserCellRpc, seedCel
       authUrls: c.authUrls,
       accountDeleter: c.accountDeleter,
       freeTierConfigured: c.freeTierConfigured,
+      freeTier,
       vapidPublicKey: c.vapidPublicKey,
       appBase: appBase(request),
       previousIds: () => c.directory.previousIds(subject),
@@ -162,7 +164,7 @@ export class UserCell extends DurableObject<Env> implements UserCellRpc, seedCel
 
     let handled: Handled;
     try {
-      handled = await match.route.handler({ request, url, params: match.params, identity, repos, clock, ports: this.ports(request, identity.subject, repos) });
+      handled = await match.route.handler({ request, url, params: match.params, identity, repos, clock, ports: this.ports(request, identity.subject, repos, clock) });
     } catch (e) {
       if (e instanceof RowCapReached) return capRefusal(e, request, (status, detail) => errorPage(c.renderer, c.buildToken, status, request, detail));
       if (e instanceof SignInRequired || e instanceof TokenRequired) return gateRefusal(e, request);
@@ -510,6 +512,7 @@ export class UserCell extends DurableObject<Env> implements UserCellRpc, seedCel
       runner: this.c.runner({ owner, repos }),
       clock: this.c.clock,
       freeTierConfigured: this.c.freeTierConfigured,
+      freeTier: this.c.freeTierAllowance(owner),
       jobsEnabled: this.c.jobsEnabled,
     };
   }

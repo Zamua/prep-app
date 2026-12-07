@@ -20,8 +20,8 @@ import { observedJudge } from '../../instrument.js';
 import { route, uploadRoute } from './adapt.js';
 import type { CellPorts, Route } from '../router.js';
 
-const deckDeps = (ports: CellPorts) => ({ freeTierConfigured: ports.freeTierConfigured, random: ports.random, runner: ports.runner });
-const triviaDeps = (repos: UserRepos, ports: CellPorts) => ({ repos, judge: observedJudge(modelJudge(ports.agent)), runner: ports.runner, freeTierConfigured: ports.freeTierConfigured });
+const deckDeps = (ports: CellPorts) => ({ freeTierConfigured: ports.freeTierConfigured, freeTier: ports.freeTier, random: ports.random, runner: ports.runner });
+const triviaDeps = (repos: UserRepos, ports: CellPorts) => ({ repos, judge: observedJudge(modelJudge(ports.agent)), runner: ports.runner, freeTierConfigured: ports.freeTierConfigured, freeTier: ports.freeTier });
 const shellDeps = (repos: UserRepos, ports: CellPorts) => ({ repos, signInUrl: ports.authUrls.signIn });
 const accountDeps = (ports: CellPorts) => ({ deleter: ports.accountDeleter });
 const notifyDeps = (repos: UserRepos, ports: CellPorts) => ({ repos, webPush: ports.webPush, vapidPublicKey: ports.vapidPublicKey });

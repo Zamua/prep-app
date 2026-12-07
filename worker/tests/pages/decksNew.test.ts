@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { USER_DAY_LIMIT } from '../../domain/freeTierBudget.js';
 import { DEFAULT_TRIVIA_INTERVAL_MINUTES } from '../../domain/notify/wake.js';
 import { seeded } from './setup.js';
 
@@ -66,6 +67,14 @@ describe('POST /decks/new/srs', () => {
     const res = await h.post('/decks/new/srs', { name: 'ok', context_prompt: 'about things', action: 'plan' });
     expect(res.status).toBe(500);
     expect(String(h.rendered()?.context['blurb'])).toContain('deck created but failed to start plan workflow');
+    expect(h.state.fake.rows('decks')).toHaveLength(1);
+  });
+
+  it("refuses the start with the budget's own words once the shared tier's day is spent", async () => {
+    const h = await seeded('empty', { PREP_FREE_TIER_PER_USER_PER_DAY: '0' });
+    const res = await h.post('/decks/new/srs', { name: 'ok', context_prompt: 'about things', action: 'plan' });
+    expect(res.status).toBe(429);
+    expect(String(h.rendered()?.context['blurb'])).toContain(USER_DAY_LIMIT);
     expect(h.state.fake.rows('decks')).toHaveLength(1);
   });
 });

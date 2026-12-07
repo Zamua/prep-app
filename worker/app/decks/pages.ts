@@ -20,10 +20,11 @@ import {
 import type { Question } from '../entities.js';
 import { AppError, badRequest, notFound } from '../errors.js';
 import { requireFundedWorkflow } from '../agent/funding.js';
+import { startError, type FreeTierAllowance } from '../agent/freeTierBudget.js';
 import { planStartInput, triviaStartInput } from '../jobs/startInput.js';
 import { agentAvailable } from '../pageContext.js';
 import { empty, page, redirect, redirectBack, type PageRequest, type PageResult } from '../pageResult.js';
-import { NotAnApkg, RunnerUnavailable, ZipEntryTooLarge, type ApkgReader, type ApkgWriter, type Random, type UserRepos, type WorkflowRunner, type ZipCodec } from '../ports.js';
+import { NotAnApkg, ZipEntryTooLarge, type ApkgReader, type ApkgWriter, type Random, type UserRepos, type WorkflowRunner, type ZipCodec } from '../ports.js';
 import { parseQuestionForm, questionFormFromEntity } from './questionForm.js';
 import { RETENTION_PRESETS, parseFloatLiteral } from '../settings/srs.js';
 import { addQuestion, setNotificationsEnabled, splitDeck, SplitRejected } from './service.js';
@@ -41,6 +42,8 @@ export const NO_FUNDING =
 
 export interface DeckDeps {
   freeTierConfigured: boolean;
+  /** The shared tier's budget for this owner; read only when it funds them. */
+  freeTier: FreeTierAllowance;
   random: Random;
   runner: WorkflowRunner;
 }
@@ -97,12 +100,12 @@ export async function deckNewSrsCreate(repos: UserRepos, req: PageRequest, deps:
   if (action !== 'plan') return redirect(`/deck/${slug}`);
 
   try {
-    requireFundedWorkflow(repos, deps.freeTierConfigured);
+    await requireFundedWorkflow(repos, deps.freeTierConfigured, deps.freeTier);
     const { workflowId } = await deps.runner.start('PlanGenerate', planStartInput(repos, deckIdCreated, slug, contextPrompt, deps.freeTierConfigured));
     return redirect(`/plan/${workflowId}`);
   } catch (e) {
     // The deck row landed; only the workflow start failed, and the deck stays.
-    throw new AppError(500, `deck created but failed to start plan workflow: ${message(e)}`);
+    throw startError(e, 'deck created but failed to start plan workflow');
   }
 }
 
@@ -139,7 +142,7 @@ export async function deckNewTriviaCreate(repos: UserRepos, req: PageRequest, de
   // added by hand, so the page lands on the deck rather than a poller.
   if (!agentAvailable(repos, deps.freeTierConfigured)) return redirect(`/deck/${slug}`);
   try {
-    requireFundedWorkflow(repos, deps.freeTierConfigured);
+    await requireFundedWorkflow(repos, deps.freeTierConfigured, deps.freeTier);
     const { workflowId } = await deps.runner.start('TriviaGenerate', triviaStartInput(repos, created, slug, topic, deps.freeTierConfigured));
     // Only reached when the job cell produced no transition of its own; the
     // status write registers the row with the status the job actually reports.
@@ -152,7 +155,7 @@ export async function deckNewTriviaCreate(repos: UserRepos, req: PageRequest, de
     });
     return redirect(`/trivia/gen/${workflowId}`);
   } catch (e) {
-    throw new AppError(500, `deck created but failed to start trivia workflow: ${message(e)}`);
+    throw startError(e, 'deck created but failed to start trivia workflow');
   }
 }
 
@@ -482,7 +485,7 @@ export async function questionImprove(repos: UserRepos, req: PageRequest, deps: 
   if (!agentAvailable(repos, deps.freeTierConfigured)) throw new AppError(403, NO_FUNDING);
   const deckName = repos.decks.findName(q.deck_id);
   try {
-    requireFundedWorkflow(repos, deps.freeTierConfigured);
+    await requireFundedWorkflow(repos, deps.freeTierConfigured, deps.freeTier);
     const { workflowId } = await deps.runner.start('Transform', {
       scope: 'card',
       targetId: qid,
@@ -500,7 +503,7 @@ export async function questionImprove(repos: UserRepos, req: PageRequest, deps: 
     });
     return redirect(`/transform/${workflowId}`);
   } catch (e) {
-    throw new AppError(500, `failed to start transform: ${message(e)}`);
+    throw startError(e, 'failed to start transform');
   }
 }
 
@@ -508,4 +511,3 @@ export async function questionImprove(repos: UserRepos, req: PageRequest, deps: 
 
 const pct = (x: number): string => `${Math.round(x * 100)}%`;
 
-const message = (e: unknown): string => (e instanceof RunnerUnavailable || e instanceof Error ? e.message : String(e));

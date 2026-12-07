@@ -826,6 +826,15 @@ export interface Limiter {
   reassign(fromId: string, toId: string): Promise<number>;
 }
 
+/** The shared free tier's per-call budget for signed-in owners, kept by the
+ * same global cell as the instant ledger. `check` reads without reserving:
+ * it lets a start refuse before it books a job. */
+export interface FreeTierLedger {
+  checkCall(req: { userId: string; at: string }): Promise<Refusal | null>;
+  reserveCall(req: { userId: string; site: string; at: string }): Promise<ReserveResult>;
+  resolveCall(id: number, outcome: 'ok' | 'failed_spent' | 'failed_free'): Promise<void>;
+}
+
 /** The seed's reset of the global instant ledger. Not part of
  * serving: a durable limiter cell would otherwise carry one run's spend
  * into the next against a clock that never advances. */

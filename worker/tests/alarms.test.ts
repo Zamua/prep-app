@@ -20,6 +20,8 @@ import {
 import { isoUtc } from '../domain/time.js';
 import { composeWith } from '../runtime/compose.js';
 import { UserCell } from '../runtime/cells/UserCell.js';
+import { InstantLimiterCell } from '../runtime/cells/InstantLimiterCell.js';
+import { cellNamespace } from './helpers.js';
 import type { Env } from '../runtime/env.js';
 import { AlarmBus } from './fakes/alarms.js';
 import { fakeCellState, type FakeCellStorage } from './fakes/sqlStorage.js';
@@ -339,7 +341,8 @@ function harness(opts: { at?: Date } = {}): Harness {
   const env: Env = {
     USER: unreachableNamespace(),
     DIRECTORY: unreachableNamespace(),
-    INSTANT_LIMITER: unreachableNamespace(),
+    // A refill start reads the free tier's budget from the limiter cell.
+    INSTANT_LIMITER: cellNamespace((state, e) => new InstantLimiterCell(state, e), () => env),
     JOB: unreachableNamespace(),
     ASSETS: { fetch: async () => new Response(null, { status: 404 }) } as unknown as Fetcher,
     PREP_ENV: 'dev',

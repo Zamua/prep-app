@@ -3,6 +3,7 @@
 // partial renders is built here, because it needs the live rows the model
 // proposed to change, not just the plan the model returned.
 import { requireFundedWorkflow } from '../agent/funding.js';
+import { startError, type FreeTierAllowance } from '../agent/freeTierBudget.js';
 import { AppError, badRequest, notFound } from '../errors.js';
 import { json } from '../http.js';
 import { agentAvailable } from '../pageContext.js';
@@ -24,6 +25,8 @@ const SCOPES: readonly string[] = ['card', 'deck', 'reorganize'];
 export interface TransformDeps {
   runner: WorkflowRunner;
   freeTierConfigured: boolean;
+  /** The shared tier's budget for this owner; read only when it funds them. */
+  freeTier: FreeTierAllowance;
 }
 
 /** `transform-<scope>-<target_id>-<hex>`; reorganize carries the literal 0
@@ -227,7 +230,7 @@ export async function deckTransform(repos: UserRepos, req: PageRequest, deps: Tr
   const deckId = repos.decks.getOrCreate(name);
   if (!agentAvailable(repos, deps.freeTierConfigured)) throw new AppError(403, NO_FUNDING);
   try {
-    requireFundedWorkflow(repos, deps.freeTierConfigured);
+    await requireFundedWorkflow(repos, deps.freeTierConfigured, deps.freeTier);
     const { workflowId } = await deps.runner.start('Transform', {
       scope: 'deck',
       targetId: deckId,
@@ -238,7 +241,7 @@ export async function deckTransform(repos: UserRepos, req: PageRequest, deps: Tr
     });
     return redirect(`/transform/${workflowId}`);
   } catch (e) {
-    throw new AppError(500, `failed to start transform: ${message(e)}`);
+    throw startError(e, 'failed to start transform');
   }
 }
 
@@ -264,7 +267,7 @@ export async function reorganizeSubmit(repos: UserRepos, req: PageRequest, deps:
   // own form with the refusal rather than throwing the error page.
   if (!agentAvailable(repos, deps.freeTierConfigured)) return reorganizePage(repos, { prompt, error: NO_FUNDING, status: 403 });
   try {
-    requireFundedWorkflow(repos, deps.freeTierConfigured);
+    await requireFundedWorkflow(repos, deps.freeTierConfigured, deps.freeTier);
     const { workflowId } = await deps.runner.start('Transform', {
       scope: 'reorganize',
       targetId: 0,
@@ -277,7 +280,7 @@ export async function reorganizeSubmit(repos: UserRepos, req: PageRequest, deps:
     });
     return redirect(`/transform/${workflowId}`);
   } catch (e) {
-    throw new AppError(500, `failed to start reorganize: ${message(e)}`);
+    throw startError(e, 'failed to start reorganize');
   }
 }
 

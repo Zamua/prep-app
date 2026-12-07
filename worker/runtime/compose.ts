@@ -14,6 +14,7 @@ import type {
   IdentityProvider,
   JobCells,
   JobLedger,
+  FreeTierLedger,
   LedgerReset,
   Limiter,
   Random,
@@ -43,13 +44,15 @@ import { AesGcmCipher, loadMasterKey, MasterKeyError } from './adapters/byokCryp
 import { AlarmLedgerRunner } from './adapters/alarmLedgerRunner.js';
 import { NO_FUNDING } from '../app/agent/funding.js';
 import { StubWorkflowRunner } from './adapters/runnerStub.js';
-import { namespaceDirectory, namespaceJobs, namespaceLimiter, namespaceUserCells, NO_RETRY } from './adapters/cells.js';
+import { namespaceDirectory, namespaceFreeTierLedger, namespaceJobs, namespaceLimiter, namespaceUserCells, NO_RETRY } from './adapters/cells.js';
 import { PROBE_GRAPHS, registerProbe } from './adapters/jobProbe.js';
 import { ClerkAccountDeleter, ClerkConfigError, ClerkProvider, ClerkVerifier, clerkConfig, frontendApiHost, type ClerkConfig } from './adapters/clerk.js';
 import { clockFromEnv, FixedClock, parseFakeNow, SystemClock } from './adapters/clock.js';
 import { FakeIdentityProvider, NoIdentityProvider } from './adapters/fakeIdentity.js';
 import { FreeTierAgent, freeTierConfig, INSTANT_MAX_OUTPUT_TOKENS } from './adapters/agents/freeTier.js';
-import { RefusingAgent, SelectedAgent, type SelectDeps } from './adapters/agents/select.js';
+import { RefusingAgent, SelectedAgent, type Meter, type SelectDeps } from './adapters/agents/select.js';
+import type { FreeTierAllowance } from '../app/agent/freeTierBudget.js';
+import { DEFAULT_CALL_LIMITS, type CallLimits } from '../domain/freeTierBudget.js';
 import { NoWebPush, WebCryptoWebPush } from './adapters/webpush.js';
 import { OpenRouterOAuth } from './adapters/openrouter.js';
 import { SvixVerifier } from './adapters/svix.js';
@@ -127,7 +130,9 @@ export interface Composition {
   agent: AgentPort;
   /** The port a cell holds for one owner: the credential is resolved per
    * call, so a revoked key stops the call after it. */
-  agentFor(load: () => AgentConfig | Promise<AgentConfig>, opts?: { timeoutMs?: number }): AgentPort;
+  agentFor(load: () => AgentConfig | Promise<AgentConfig>, meter: Meter, opts?: { timeoutMs?: number }): AgentPort;
+  /** One owner's view of the shared tier's call budget. */
+  freeTierAllowance(owner: string, now?: () => Date): FreeTierAllowance;
   /** One runner per calling cell: `status` reads that cell's `job_progress`,
    * and a status write lands through that cell's repositories and push. */
   runner(ctx: { owner: string; repos: UserRepos }): WorkflowRunner;
@@ -177,7 +182,7 @@ export interface Composition {
   userCellStorage(raw: CellStorage): ReadCachedStorage;
   sessionIds(storage: CellStorage): SessionIds;
   directoryRepo(storage: CellStorage): Sync<Directory>;
-  limiterRepo(storage: CellStorage): Sync<Limiter> & LedgerReset;
+  limiterRepo(storage: CellStorage): Sync<Limiter> & Sync<FreeTierLedger> & LedgerReset;
   /** Re-seeds the seeded generators; a no-op outside test mode. */
   resetRandom(): void;
   /** Each cell class's migrations, idempotent, version written last. */
@@ -238,6 +243,15 @@ export function limitsFromEnv(env: InstantLimitEnv): Limits {
     perUserPerDay: envInt(env.PREP_INSTANT_PER_USER_PER_DAY, d.perUserPerDay),
     globalPerDay: envInt(env.PREP_INSTANT_GLOBAL_PER_DAY, d.globalPerDay),
     globalPerMinute: envInt(env.PREP_INSTANT_GLOBAL_PER_MINUTE, d.globalPerMinute),
+  };
+}
+
+export function callLimitsFromEnv(env: InstantLimitEnv): CallLimits {
+  const d = DEFAULT_CALL_LIMITS;
+  return {
+    perUserPerDay: envInt(env.PREP_FREE_TIER_PER_USER_PER_DAY, d.perUserPerDay),
+    globalPerDay: envInt(env.PREP_FREE_TIER_GLOBAL_PER_DAY, d.globalPerDay),
+    globalPerMinute: envInt(env.PREP_FREE_TIER_GLOBAL_PER_MINUTE, d.globalPerMinute),
   };
 }
 
@@ -366,6 +380,7 @@ export function compose(env: Env, warn: (msg: string) => void = console.warn): C
   const webhookSecret = (env.CLERK_WEBHOOK_SECRET ?? '').trim();
   const webhooks = webhookSecret ? new SvixVerifier(webhookSecret) : null;
   let signerOnce: Promise<Signer | null> | null = null;
+  const freeTierLedger = namespaceFreeTierLedger(env.INSTANT_LIMITER);
   const composition: Composition = {
     clock,
     wallClock: new SystemClock(),
@@ -384,7 +399,8 @@ export function compose(env: Env, warn: (msg: string) => void = console.warn): C
     ),
     openRouter: new OpenRouterOAuth(webRandom),
     agent: instantTier ? new FreeTierAgent(instantTier, warn) : new RefusingAgent(NO_FUNDING),
-    agentFor: (load, opts = {}) => new SelectedAgent(load, { ...selectDeps, timeoutMs: opts.timeoutMs ?? selectDeps.timeoutMs }),
+    agentFor: (load, meter, opts = {}) => new SelectedAgent(load, { ...selectDeps, timeoutMs: opts.timeoutMs ?? selectDeps.timeoutMs }, meter),
+    freeTierAllowance: (owner, now = () => clock.now()) => ({ owner, ledger: freeTierLedger, now }),
     jobsEnabled: env.JOB !== undefined,
     // A deploy with no JOB binding has jobs off: every start refuses, and
     // the use cases take the same branch as an unfunded workflow.
@@ -435,7 +451,7 @@ export function compose(env: Env, warn: (msg: string) => void = console.warn): C
           })
         : new RandomSessionIds(webRandom),
     directoryRepo: (storage) => new SqlDirectoryRepo(storage),
-    limiterRepo: (storage) => new SqlLimiterRepo(storage, composition.limits),
+    limiterRepo: (storage) => new SqlLimiterRepo(storage, composition.limits, callLimitsFromEnv(env)),
     resetRandom: () => {
       if (testMode) composition.randoms = seededRandoms();
     },

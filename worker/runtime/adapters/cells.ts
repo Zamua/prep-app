@@ -1,7 +1,7 @@
 // The global cells and the user cells as ports over their namespace
 // stubs. A cell is unreachable for a few seconds after a node restart, so
 // idempotent calls retry with backoff; the one non-idempotent call does not.
-import type { Directory, JobCellRpc, JobCells, Limiter, UserCellRpc, UserCells } from '../../app/ports.js';
+import type { Directory, FreeTierLedger, JobCellRpc, JobCells, Limiter, UserCellRpc, UserCells } from '../../app/ports.js';
 import { RowCapReached } from '../../domain/limits.js';
 import { ChunkRejected } from '../../domain/migrate.js';
 import { UnknownTable } from '../storage.js';
@@ -86,6 +86,12 @@ export function namespaceDirectory(ns: DurableObjectNamespace, policy: RetryPoli
 
 export function namespaceLimiter(ns: DurableObjectNamespace, policy: RetryPolicy = DEFAULT_RETRY): Limiter {
   return lazy<Limiter>(() => ns.get(ns.idFromName(GLOBAL)), policy, NONE);
+}
+
+/** The same global cell, seen as the free tier's call budget. A retried
+ * reservation can only over-count, which fails closed. */
+export function namespaceFreeTierLedger(ns: DurableObjectNamespace, policy: RetryPolicy = DEFAULT_RETRY): FreeTierLedger {
+  return lazy<FreeTierLedger>(() => ns.get(ns.idFromName(GLOBAL)), policy, NONE);
 }
 
 const NOT_IDEMPOTENT: ReadonlySet<string> = new Set(['createInstantDeck']);

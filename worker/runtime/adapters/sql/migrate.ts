@@ -1,7 +1,7 @@
 // Versioned, idempotent migrations for each cell class. Every step is
 // re-runnable (IF NOT EXISTS, column checks) and the version is written
 // last, so a step that fails mid-way replays on the next activation.
-import { AUTOINCREMENT_TABLES, DIRECTORY_SCHEMA, JOB_SCHEMA, LIMITER_SCHEMA, READ_INDEXES, USER_SCHEMA } from './schema.js';
+import { AUTOINCREMENT_TABLES, DIRECTORY_SCHEMA, FREE_TIER_CALLS_SCHEMA, JOB_SCHEMA, LIMITER_SCHEMA, READ_INDEXES, USER_SCHEMA } from './schema.js';
 import { Db, writeStatement, type Sql, type SqlValue } from './storage.js';
 
 export interface Migration {
@@ -69,7 +69,10 @@ function addReapClaims(db: Db): void {
 )`,
   );
 }
-export const LIMITER_MIGRATIONS: readonly Migration[] = [{ version: 1, apply: (db) => db.script(LIMITER_SCHEMA) }];
+export const LIMITER_MIGRATIONS: readonly Migration[] = [
+  { version: 1, apply: (db) => db.script(LIMITER_SCHEMA) },
+  { version: 2, apply: (db) => db.script(FREE_TIER_CALLS_SCHEMA) },
+];
 
 /** 0 when the version table does not exist yet (a fresh or wiped cell).
  * Read on every activation, so it asks the table, not the schema. */

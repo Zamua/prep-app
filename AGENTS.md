@@ -405,6 +405,19 @@ turns that answer into an adapter.
 2. **Shared free tier**: one OpenAI-compatible endpoint configured by
    env (`PREP_FREE_INFERENCE_*`), capped per generation. Optional.
 
+**The shared tier is always capped.** The instant endpoint has its own
+ledger and windows (`docs/INSTANT-START.md`). Every other call it funds
+(plan, expand, transform, trivia, grading, from a job or a cell) goes
+through `MeteredAgent` (`app/agent/freeTierBudget.ts`), which reserves a
+row in the limiter cell's `free_tier_calls` ledger before the call and
+settles it after: per owner per day (`PREP_FREE_TIER_PER_USER_PER_DAY`,
+60), a global minute breaker (`PREP_FREE_TIER_GLOBAL_PER_MINUTE`, 10)
+and a global daily breaker (`PREP_FREE_TIER_GLOBAL_PER_DAY`, 600).
+`requireFundedWorkflow` reads the same windows so a start the budget would
+refuse answers 429 before it books a job. An unreachable ledger fails
+closed. BYOK calls never touch it. Do not add a path that builds a
+shared-tier agent without a meter.
+
 **BYOK is API keys only. Do not add a Claude-subscription provider.**
 A Claude Code OAuth token is rejected by the Messages API, and the one
 sanctioned path for it bundles and spawns a large executable per call.
@@ -506,7 +519,9 @@ one cached result (`SESSION_ROW`, the profile's `row()`).
 
 ## Observability
 
-`GET /metrics` serves Prometheus text exposition with three histogram
+`GET /metrics` needs `Authorization: Bearer $PREP_METRICS_TOKEN`; with
+the secret unset the path answers 404. It serves Prometheus text
+exposition with three histogram
 families: `prep_ai_grade_duration_seconds`,
 `prep_instant_generate_duration_seconds`, and
 `prep_http_request_duration_seconds`. Names, labels, buckets and help

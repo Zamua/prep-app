@@ -3,6 +3,7 @@
 // Policy over rows, so it is app-layer: no adapter is named here, and the
 // answer is a value the composition root turns into an adapter.
 import { AgentUnavailable, type AgentConfig, type FundingTier, type UserRepos } from '../ports.js';
+import { requireAllowance, type FreeTierAllowance } from './freeTierBudget.js';
 
 /** Raised by a start no tier would fund. */
 export const NO_FUNDING = 'AI is not configured. Add a personal API key on /settings/agent, or ask the deploy admin to configure a shared tier.';
@@ -73,10 +74,14 @@ export function agentConfig(repos: UserRepos, freeTierConfigured: boolean): Agen
   return freeTierConfigured ? { tier: 'free' } : { tier: 'none', reason: NO_FUNDING };
 }
 
-/** Refuse a start no tier would fund. A start registers a badge row and holds
- * a job cell, so the refusal belongs before it, not inside the first step. */
-export function requireFundedWorkflow(repos: UserRepos, freeTierConfigured: boolean): void {
-  if (fundingTier(repos, freeTierConfigured) === 'none') throw new AgentUnavailable(NO_FUNDING);
+/** Refuse a start no tier would fund, or one the shared tier's budget would
+ * refuse. A start registers a badge row and holds a job cell, so the refusal
+ * belongs before it, not inside the first step. Each call the job makes is
+ * still metered on its own. */
+export async function requireFundedWorkflow(repos: UserRepos, freeTierConfigured: boolean, allowance: FreeTierAllowance): Promise<void> {
+  const tier = fundingTier(repos, freeTierConfigured);
+  if (tier === 'none') throw new AgentUnavailable(NO_FUNDING);
+  if (tier === 'free') await requireAllowance(allowance);
 }
 
 /** The per-call card ceiling this owner's tier imposes; 0 is uncapped. The

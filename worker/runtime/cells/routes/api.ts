@@ -48,6 +48,7 @@ function studyDeps(req: CellRequest): study.StudyDeps {
     agentAvailable: agentAvailable(req.repos, req.ports.freeTierConfigured),
     runner: req.ports.runner,
     freeTierConfigured: req.ports.freeTierConfigured,
+    freeTier: req.ports.freeTier,
   };
 }
 

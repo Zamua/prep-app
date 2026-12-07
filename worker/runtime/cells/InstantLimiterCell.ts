@@ -1,15 +1,17 @@
-// The instant-generation ledger and its windows. RPC only.
+// The shared free tier's ledgers and their windows: the instant endpoint's
+// and the per-call budget every other free-tier call takes. RPC only.
 import { DurableObject } from 'cloudflare:workers';
-import type { LedgerReset, Limiter, ReserveResult, Sync } from '../../app/ports.js';
+import type { FreeTierLedger, LedgerReset, Limiter, ReserveResult, Sync } from '../../app/ports.js';
+import type { Refusal } from '../../domain/instant/limiter.js';
 import { compose, type Composition } from '../compose.js';
 import type { Env } from '../env.js';
 import { pageByRowid, type CellStorage, type DumpPage } from '../storage.js';
 import { parseCellImage, type CellImage, type ImageRestore } from '../../domain/cellImage.js';
 import { applyImage, imageOf } from './image.js';
 
-export class InstantLimiterCell extends DurableObject<Env> implements Limiter {
+export class InstantLimiterCell extends DurableObject<Env> implements Limiter, FreeTierLedger {
   private readonly c: Composition;
-  private readonly repo: Sync<Limiter> & LedgerReset;
+  private readonly repo: Sync<Limiter> & Sync<FreeTierLedger> & LedgerReset;
   private readonly storage: CellStorage;
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -48,6 +50,18 @@ export class InstantLimiterCell extends DurableObject<Env> implements Limiter {
 
   async resolve(id: number, outcome: 'ok' | 'failed_spent' | 'failed_free', cards: number | null, userId: string | null): Promise<void> {
     this.repo.resolve(id, outcome, cards, userId);
+  }
+
+  async checkCall(req: { userId: string; at: string }): Promise<Refusal | null> {
+    return this.repo.checkCall(req);
+  }
+
+  async reserveCall(req: { userId: string; site: string; at: string }): Promise<ReserveResult> {
+    return this.repo.reserveCall(req);
+  }
+
+  async resolveCall(id: number, outcome: 'ok' | 'failed_spent' | 'failed_free'): Promise<void> {
+    this.repo.resolveCall(id, outcome);
   }
 
   async reassign(fromId: string, toId: string): Promise<number> {

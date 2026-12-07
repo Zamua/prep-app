@@ -6,6 +6,7 @@ import { AppError, badRequest, notFound } from '../errors.js';
 import { json } from '../http.js';
 import { flatten } from '../jobs/view.js';
 import { requireFundedWorkflow } from '../agent/funding.js';
+import { startError, type FreeTierAllowance } from '../agent/freeTierBudget.js';
 import { triviaStartInput } from '../jobs/startInput.js';
 import { agentAvailable } from '../pageContext.js';
 import { page, redirect, type PageRequest, type PageResult } from '../pageResult.js';
@@ -21,6 +22,8 @@ const DECK_NOT_FOUND = 'deck not found';
 export interface TriviaGenerateDeps {
   runner: WorkflowRunner;
   freeTierConfigured: boolean;
+  /** The shared tier's budget for this owner; read only when it funds them. */
+  freeTier: FreeTierAllowance;
 }
 
 /** `trivia-<deck_name>-<hex>`, the name taken from the left of the suffix. */
@@ -79,10 +82,10 @@ export async function triviaGenerate(repos: UserRepos, req: PageRequest, deps: T
   // back to its own name.
   const topic = repos.decks.getContextPrompt(deckName) || deckName;
   try {
-    requireFundedWorkflow(repos, deps.freeTierConfigured);
+    await requireFundedWorkflow(repos, deps.freeTierConfigured, deps.freeTier);
     const { workflowId } = await deps.runner.start('TriviaGenerate', triviaStartInput(repos, deckId, deckName, topic, deps.freeTierConfigured));
     return redirect(`/trivia/gen/${workflowId}`);
   } catch (e) {
-    throw new AppError(500, `failed to start trivia workflow: ${e instanceof Error ? e.message : String(e)}`);
+    throw startError(e, 'failed to start trivia workflow');
   }
 }

@@ -2,7 +2,10 @@
 // sagas: the directory and limiter keep their rows in maps; a user cell is
 // the real UserCell over fake storage, so dump, import and destroy are real.
 import type { DirectoryUser, MergeAudit, MergeMarker, TombstoneReason } from '../../app/entities.js';
-import type { Directory, JobCellRpc, JobCells, Limiter, ReserveResult, UserCellRpc, UserCells } from '../../app/ports.js';
+import type { Directory, FreeTierLedger, JobCellRpc, JobCells, Limiter, ReserveResult, UserCellRpc, UserCells } from '../../app/ports.js';
+import type { FreeTierAllowance } from '../../app/agent/freeTierBudget.js';
+import { checkCallWindows, DEFAULT_CALL_LIMITS, type CallLimits, type CallRow } from '../../domain/freeTierBudget.js';
+import type { Refusal } from '../../domain/instant/limiter.js';
 import { checkWindows, DEFAULT_LIMITS, RETENTION_DAYS, TERMINAL_OUTCOMES, type GenerationRow, type Limits } from '../../domain/instant/limiter.js';
 import { reapClaimHolds } from '../../domain/reaper.js';
 import { parseIso } from '../../domain/time.js';
@@ -137,6 +140,37 @@ export class FakeLimiter implements Limiter {
     for (const row of moving) row.user_id = toId;
     return moving.length;
   }
+}
+
+/** The free tier's call ledger in a list, over the domain's windows. */
+export class FakeFreeTierLedger implements FreeTierLedger {
+  rows: (CallRow & { id: number; site: string })[] = [];
+  private nextId = 1;
+
+  constructor(readonly limits: CallLimits = DEFAULT_CALL_LIMITS) {}
+
+  async checkCall(req: { userId: string; at: string }): Promise<Refusal | null> {
+    return checkCallWindows(this.rows, { userId: req.userId, at: parseIso(req.at) }, this.limits);
+  }
+
+  async reserveCall(req: { userId: string; site: string; at: string }): Promise<ReserveResult> {
+    const refusal = await this.checkCall(req);
+    if (refusal) return { refusal };
+    const id = this.nextId++;
+    this.rows.push({ id, user_id: req.userId, site: req.site, created_at: req.at, outcome: 'pending' });
+    return { reservation: { id } };
+  }
+
+  async resolveCall(id: number, outcome: 'ok' | 'failed_spent' | 'failed_free'): Promise<void> {
+    const row = this.rows.find((r) => r.id === id);
+    if (row) row.outcome = outcome;
+  }
+}
+
+/** An allowance over a fresh fake ledger, at a fixed instant. */
+export function fakeAllowance(opts: { owner?: string; ledger?: FreeTierLedger; now?: Date } = {}): FreeTierAllowance {
+  const now = opts.now ?? new Date('2026-03-14T12:00:00Z');
+  return { owner: opts.owner ?? 'user-1', ledger: opts.ledger ?? new FakeFreeTierLedger(), now: () => now };
 }
 
 /** Real user cells over fake storage, keyed by id. */

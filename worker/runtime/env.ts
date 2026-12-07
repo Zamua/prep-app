@@ -16,6 +16,8 @@ export interface SecretVars {
   PREP_KEY_ENCRYPTION_SECRET?: string;
   PREP_VAPID_PRIVATE_KEY?: string;
   PREP_FREE_INFERENCE_API_KEY?: string;
+  /** Bearer for `/metrics`; unset, the path is not served. */
+  PREP_METRICS_TOKEN?: string;
   /** JSON object merged into every shared-tier request body; a deploy knob
    * for endpoint-specific switches, never the conversation or the cap. */
   PREP_FREE_INFERENCE_EXTRA_BODY?: string;
@@ -68,4 +70,8 @@ export interface InstantLimitEnv {
   PREP_INSTANT_PER_USER_PER_DAY?: string;
   PREP_INSTANT_GLOBAL_PER_DAY?: string;
   PREP_INSTANT_GLOBAL_PER_MINUTE?: string;
+  /** The shared tier's per-call budget outside the instant endpoint. */
+  PREP_FREE_TIER_PER_USER_PER_DAY?: string;
+  PREP_FREE_TIER_GLOBAL_PER_DAY?: string;
+  PREP_FREE_TIER_GLOBAL_PER_MINUTE?: string;
 }

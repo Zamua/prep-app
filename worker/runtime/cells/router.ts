@@ -4,6 +4,7 @@
 // entry worker sets after stripping any inbound copy.
 import type { AgentPort, ApkgReader, ApkgWriter, Cipher, Clock, Hasher, IdentityKind, Random, UserRepos, WebPush, WorkflowRunner, ZipCodec } from '../../app/ports.js';
 import type { AuthUrls } from '../../app/pageContext.js';
+import type { FreeTierAllowance } from '../../app/agent/freeTierBudget.js';
 import type { AccountDeleter } from '../../app/settings/account.js';
 import type { OpenRouterAuth } from '../../app/settings/openrouter.js';
 import { RowCapReached } from '../../domain/limits.js';
@@ -80,6 +81,8 @@ export interface CellPorts {
   accountDeleter: AccountDeleter | null;
   /** The deploy serves a shared tier, so AI works without a stored key. */
   freeTierConfigured: boolean;
+  /** This owner's view of the shared tier's call budget. */
+  freeTier: FreeTierAllowance;
   vapidPublicKey: string;
   appBase: string;
   /** The accounts merged into this one, for the offline snapshot's `previous_ids`. */

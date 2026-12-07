@@ -393,3 +393,15 @@ CREATE TABLE IF NOT EXISTS schema_version (
   version INTEGER NOT NULL
 );
 `;
+
+/** The free tier's per-call ledger in the limiter cell (limiter v2). */
+export const FREE_TIER_CALLS_SCHEMA = `
+CREATE TABLE IF NOT EXISTS free_tier_calls (
+  id          INTEGER PRIMARY KEY,
+  user_id     TEXT NOT NULL,
+  site        TEXT NOT NULL,
+  created_at  TEXT NOT NULL,
+  outcome     TEXT NOT NULL DEFAULT 'pending'
+);
+CREATE INDEX IF NOT EXISTS idx_free_tier_calls_created ON free_tier_calls (created_at);
+`;

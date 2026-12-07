@@ -10,6 +10,7 @@ import { formatDone, type DoneItem } from '../../domain/trivia.js';
 import { isoUtc } from '../../domain/time.js';
 import { dueTotalCap, MAX_BACKOFF_DOUBLINGS, planWake, type TriviaDeckState, type WakeInputs, type WakePlan, type WakeTask } from '../../domain/notify/wake.js';
 import { fundingTier, requireFundedWorkflow } from '../agent/funding.js';
+import type { FreeTierAllowance } from '../agent/freeTierBudget.js';
 import { WORKFLOW_TYPE } from '../jobs/graph.js';
 import { triviaStartInput } from '../jobs/startInput.js';
 import { AgentUnavailable, RunnerUnavailable, type Clock, type UserRepos, type WorkflowRunner } from '../ports.js';
@@ -20,6 +21,8 @@ export interface WakeDeps extends NotifyDeps {
   clock: Clock;
   /** Whether the shared tier would fund the refill this alarm dispatches. */
   freeTierConfigured: boolean;
+  /** The shared tier's budget for this owner; read only when it funds them. */
+  freeTier: FreeTierAllowance;
   /** Whether this deploy runs jobs at all; a start refuses when it does not. */
   jobsEnabled: boolean;
 }
@@ -166,7 +169,7 @@ async function refill(deps: WakeDeps, deckId: number): Promise<void> {
   const topic = (deps.repos.decks.getMeta(deckId).context_prompt || deckName).trim();
   if (!topic) return;
   try {
-    requireFundedWorkflow(deps.repos, deps.freeTierConfigured);
+    await requireFundedWorkflow(deps.repos, deps.freeTierConfigured, deps.freeTier);
     await deps.runner.start('TriviaGenerate', triviaStartInput(deps.repos, deckId, deckName, topic, deps.freeTierConfigured));
   } catch (e) {
     if (e instanceof RunnerUnavailable || e instanceof AgentUnavailable) return;

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { gradingPoll, parseGradingWid } from '../../app/study/grading.js';
 import type { StudyDeps } from '../../app/study/api.js';
 import type { JobStatus, WorkflowRunner } from '../../app/ports.js';
+import { fakeAllowance } from '../fakes/cells.js';
 import { cell } from '../repos/setup.js';
 
 /** The runner as this route sees it: `status` and nothing else. */
@@ -26,6 +27,7 @@ function deps(rows: Record<string, JobStatus> = {}): StudyDeps {
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)',
     agentAvailable: true,
     freeTierConfigured: true,
+    freeTier: fakeAllowance(),
     runner: reading(rows),
   };
 }
@@ -45,6 +47,7 @@ async function graded(rows: (qid: number) => Record<string, JobStatus>): Promise
     userAgent: null,
     agentAvailable: true,
     freeTierConfigured: true,
+    freeTier: fakeAllowance(),
     runner: reading(rows(qid)),
   };
   return { d, qid, wid, sid };

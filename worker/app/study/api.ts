@@ -16,6 +16,7 @@ import type { CardState, Question, StudySession } from '../entities.js';
 import { json, type ApiResult } from '../http.js';
 import { AgentUnavailable, RunnerUnavailable, SessionNotFound, StaleVersionError, type Clock, type UserRepos, type WorkflowRunner } from '../ports.js';
 import { requireFundedWorkflow } from '../agent/funding.js';
+import type { FreeTierAllowance } from '../agent/freeTierBudget.js';
 import { asInt, intType, missing, RequestValidationError } from '../validation.js';
 import { buildMessage, DEFAULT_PROVIDER, providerLabels, providerUrls } from './handoff.js';
 
@@ -33,6 +34,8 @@ export interface StudyDeps {
   runner: WorkflowRunner;
   /** Whether the shared tier would fund the judge; the start's precondition. */
   freeTierConfigured: boolean;
+  /** The shared tier's budget for this owner; read only when it funds them. */
+  freeTier: FreeTierAllowance;
 }
 
 const error = (status: number, code: string, message: string, extra: Record<string, unknown> = {}): ApiResult =>
@@ -273,7 +276,7 @@ async function submit(
     const claimed = key !== null ? keyedGradeId(q.id, key) : null;
     let wid: string;
     try {
-      requireFundedWorkflow(repos, deps.freeTierConfigured);
+      await requireFundedWorkflow(repos, deps.freeTierConfigured, deps.freeTier);
       if (at !== null && claimed !== null) repos.sessions.setGrading(at.s.id, q.id, claimed, at.version);
       const started = await deps.runner.start('GradeAnswer', {
         questionId: q.id,

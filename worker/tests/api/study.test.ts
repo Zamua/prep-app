@@ -5,6 +5,7 @@ import { buildMessage, DEFAULT_PROVIDER, providerUrls, quoteAll } from '../../ap
 import { RunnerUnavailable, StaleVersionError, type GradeAnswerInput, type WorkflowRunner } from '../../app/ports.js';
 import { RequestValidationError } from '../../app/validation.js';
 import { keyedGradeId } from '../../domain/jobs/ids.js';
+import { fakeAllowance } from '../fakes/cells.js';
 import { cell, MutableClock, TEST_NOW } from '../repos/setup.js';
 
 const IDLE = { signal: async () => null, status: async () => null, terminate: async () => {} };
@@ -25,6 +26,7 @@ function deps(opts: { agentAvailable?: boolean; runner?: WorkflowRunner } = {}):
     agentAvailable: opts.agentAvailable ?? false,
     // The two answer the same question; the start's precondition reads this one.
     freeTierConfigured: opts.agentAvailable ?? false,
+    freeTier: fakeAllowance(),
     runner: opts.runner ?? refusing,
   };
 }

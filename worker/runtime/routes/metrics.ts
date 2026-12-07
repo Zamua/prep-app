@@ -1,10 +1,11 @@
 // GET /metrics, and the hook that feeds it.
 //
-// The scrape is the entry worker's: unauthenticated, the same path the
-// reference serves, and answered before the worker composes so a
-// misconfigured node still reports. It is never itself observed, or the
-// histogram would mostly be a record of the scraper.
+// The scrape is the entry worker's, answered before the worker composes so
+// a misconfigured node still reports. It needs the deploy's scrape token as
+// a bearer; a deploy without one does not serve the path at all. It is never
+// itself observed, or the histogram would mostly be a record of the scraper.
 import { METRICS_CONTENT_TYPE, observeHttpRequest, renderMetrics } from '../../app/metrics.js';
+import { tagsEqual } from '../../domain/tagsEqual.js';
 import { CELL_ROUTES } from '../cells/routes/all.js';
 import { matchRoute, routeTemplate } from '../cells/router.js';
 
@@ -52,8 +53,17 @@ export const ENTRY_ROUTES: readonly (readonly [string, string])[] = [
 const LOCAL_ROUTES: readonly (readonly [string, string])[] = [['GET', '/readyz']];
 
 
-export function serveMetrics(request: Request, url: URL): Response | null {
+export interface MetricsEnv {
+  /** The scrape's bearer token; unset, `/metrics` is not served. */
+  PREP_METRICS_TOKEN?: string;
+}
+
+export function serveMetrics(request: Request, url: URL, env: MetricsEnv): Response | null {
   if (url.pathname !== '/metrics') return null;
+  const token = (env.PREP_METRICS_TOKEN ?? '').trim();
+  if (!token) return new Response('Not Found', { status: 404 });
+  const sent = request.headers.get('authorization') ?? '';
+  if (!tagsEqual(sent, `Bearer ${token}`)) return new Response('Unauthorized', { status: 401, headers: { 'www-authenticate': 'Bearer' } });
   if (request.method !== 'GET') return new Response('Method Not Allowed', { status: 405 });
   return new Response(renderMetrics(), { headers: { 'content-type': METRICS_CONTENT_TYPE, 'cache-control': 'no-store' } });
 }
