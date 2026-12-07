@@ -448,7 +448,8 @@ Precedence, stated once in `app/auth/resolve.ts`:
   key set it fetched and retries a failed JWKS fetch once. With no key
   that settles a token it throws `IdentityUnavailable`, which the entry
   worker answers with 503: no redirect, no cookie change. A failed fetch
-  logs a `jwks-fetch-failed` line.
+  logs a `jwks-fetch-failed` line. A refused or missing session on a
+  browser Clerk has marked logs `session-refused` with the reason only.
 - **The dormant step is load-bearing.** A returning user on a PWA cold
   launch has an expired session token and durable evidence of one.
   Falling through to a `prep_anon` cookie left on that browser would
