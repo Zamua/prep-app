@@ -57,5 +57,5 @@ export function uniqueSlug(decks: DeckRepo, random: Random): string {
     for (let j = 0; j < SLUG_LENGTH; j++) candidate += random.choice([...SLUG_ALPHABET]);
     if (decks.findId(candidate) === null) return candidate;
   }
-  throw new AppError(500, 'could not find a free deck slug after 100 attempts');
+  throw new AppError('internal', 'could not find a free deck slug after 100 attempts');
 }

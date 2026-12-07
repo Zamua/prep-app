@@ -73,7 +73,7 @@ export async function triviaGenerate(repos: UserRepos, req: PageRequest, deps: T
   const deckId = idParam(req, 'deck_id');
   const deckName = repos.decks.findName(deckId);
   if (deckName === null) throw notFound(DECK_NOT_FOUND);
-  if (!agentAvailable(repos, deps.freeTierConfigured)) throw new AppError(403, NO_FUNDING);
+  if (!agentAvailable(repos, deps.freeTierConfigured)) throw new AppError('forbidden', NO_FUNDING);
   // A trivia deck's context prompt is its topic; a deck without one falls
   // back to its own name.
   const topic = repos.decks.getContextPrompt(deckName) || deckName;
@@ -82,6 +82,6 @@ export async function triviaGenerate(repos: UserRepos, req: PageRequest, deps: T
     const { workflowId } = await deps.runner.start('TriviaGenerate', triviaStartInput(repos, deckId, deckName, topic, deps.freeTierConfigured));
     return redirect(`/trivia/gen/${workflowId}`);
   } catch (e) {
-    throw new AppError(500, `failed to start trivia workflow: ${e instanceof Error ? e.message : String(e)}`);
+    throw new AppError('internal', `failed to start trivia workflow: ${e instanceof Error ? e.message : String(e)}`);
   }
 }

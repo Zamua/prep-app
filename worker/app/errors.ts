@@ -1,14 +1,17 @@
 // The refusals a page use case raises. The route adapter turns one into
-// the error page or a `{ detail }` body, so no use case builds a Response.
+// the error page, so no use case names an HTTP status.
+
+/** Why a request was not carried out. The edge picks the status. */
+export type Problem = 'invalid' | 'forbidden' | 'missing' | 'too_large' | 'upstream_failed' | 'unavailable' | 'internal';
 
 export class AppError extends Error {
   constructor(
-    readonly status: number,
+    readonly problem: Problem,
     readonly detail: string,
   ) {
     super(detail);
   }
 }
 
-export const notFound = (detail: string): AppError => new AppError(404, detail);
-export const badRequest = (detail: string): AppError => new AppError(400, detail);
+export const notFound = (detail: string): AppError => new AppError('missing', detail);
+export const badRequest = (detail: string): AppError => new AppError('invalid', detail);

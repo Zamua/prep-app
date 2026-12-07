@@ -2,6 +2,7 @@
 // copy-paste. OAuth PKCE with no app registration; the key it mints
 // belongs to the user's own OpenRouter account and is stored exactly like
 // a pasted one.
+import type { Problem } from '../errors.js';
 import type { Cipher, UserRepos } from '../ports.js';
 import { type PageRequest, type PageResult } from '../pageResult.js';
 import { maskSecret, renderAgentSettings } from './agent.js';
@@ -56,31 +57,30 @@ export async function openrouterStart(subject: string, deps: OpenRouterDeps): Pr
   url.searchParams.set('code_challenge_method', 'S256');
   return {
     redirect: url.toString(),
-    status: 303,
     headers: { 'set-cookie': cookie(bind(subject, verifier), PKCE_MAX_AGE, deps.appBase.startsWith('https:')) },
   };
 }
 
 export async function openrouterCallback(subject: string, repos: UserRepos, req: PageRequest, deps: OpenRouterDeps): Promise<PageResult> {
   const drop = { 'set-cookie': cookie('', 0, deps.appBase.startsWith('https:')) };
-  const refuse = (message: string, status: number): PageResult => ({
-    ...renderAgentSettings(repos, deps.freeTierConfigured, { byok_error: message, status }),
+  const refuse = (message: string, problem: Problem): PageResult => ({
+    ...renderAgentSettings(repos, deps.freeTierConfigured, { byok_error: message, problem }),
     headers: drop,
   });
 
   const code = req.query.get('code') ?? '';
   const held = unbind(req.cookies[PKCE_COOKIE] ?? '');
-  if (!code) return refuse('OpenRouter did not return an authorization code. Start the connection again.', 400);
-  if (!held) return refuse('That OpenRouter sign-in expired. Start the connection again.', 400);
-  if (held.subject !== subject) return refuse('That OpenRouter sign-in was started by another account. Start the connection again.', 400);
+  if (!code) return refuse('OpenRouter did not return an authorization code. Start the connection again.', 'invalid');
+  if (!held) return refuse('That OpenRouter sign-in expired. Start the connection again.', 'invalid');
+  if (held.subject !== subject) return refuse('That OpenRouter sign-in was started by another account. Start the connection again.', 'invalid');
   const verifier = held.verifier;
-  if (!deps.cipher) return refuse("BYOK isn't available on this deploy — the operator hasn't configured PREP_KEY_ENCRYPTION_SECRET.", 503);
+  if (!deps.cipher) return refuse("BYOK isn't available on this deploy — the operator hasn't configured PREP_KEY_ENCRYPTION_SECRET.", 'unavailable');
 
   let key: string;
   try {
     key = await deps.auth.exchange(code, verifier);
   } catch (e) {
-    return refuse(`OpenRouter refused the key exchange: ${e instanceof Error ? e.message : String(e)}`, 502);
+    return refuse(`OpenRouter refused the key exchange: ${e instanceof Error ? e.message : String(e)}`, 'upstream_failed');
   }
   const info = providerInfo('openrouter-api')!;
   repos.byok.store(info.provider, await deps.cipher.encrypt(key), maskSecret(key));

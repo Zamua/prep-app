@@ -201,7 +201,7 @@ describe('the export ceiling', () => {
 
   it('refuses both binary exports with the hub and a 413', async () => {
     const c = stocked('huge', MAX_EXPORT_QUESTIONS + 1);
-    const refusal = { page: 'deck_export.html', context: { deck_name: 'huge', deck_type: 'srs', error: EXPORT_TOO_LARGE }, status: 413 };
+    const refusal = { page: 'deck_export.html', context: { deck_name: 'huge', deck_type: 'srs', error: EXPORT_TOO_LARGE }, problem: 'too_large' };
     expect(deckExportPrepdeck(c.repos, request('huge'), { zip: new FflateZip() })).toEqual(refusal);
     expect(await deckExportApkg(c.repos, request('huge'), { apkg: new SqlJsApkg(), subject: 'someone' })).toEqual(refusal);
   });

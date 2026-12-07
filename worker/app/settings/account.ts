@@ -2,7 +2,7 @@
 // first-class accounts has a deleter; a proxy-supplied identity would just
 // come back on the next request, so without one the route 404s.
 import { notFound } from '../errors.js';
-import { page, type PageRequest, type PageResult } from '../pageResult.js';
+import { page, redirect, type PageRequest, type PageResult } from '../pageResult.js';
 import type { UserRepos } from '../ports.js';
 
 export const ACCOUNT_DELETE_PATH = '/settings/account/delete';
@@ -37,11 +37,11 @@ export function accountSettings(deps: AccountDeps): PageResult {
 export async function accountDelete(repos: UserRepos, req: PageRequest, deps: AccountDeps): Promise<PageResult> {
   const deleter = deleterFor(deps);
   const expected = (repos.prefs.get()?.login ?? '').trim();
-  if (!expected || (req.form.get('confirm') ?? '').trim() !== expected) return page('settings_account.html', { error: MISMATCH }, 400);
+  if (!expected || (req.form.get('confirm') ?? '').trim() !== expected) return page('settings_account.html', { error: MISMATCH }, 'invalid');
   try {
     await deleter.deleteUpstream(expected);
   } catch {
-    return page('settings_account.html', { error: DELETE_FAILED }, 502);
+    return page('settings_account.html', { error: DELETE_FAILED }, 'upstream_failed');
   }
-  return { redirect: SIGN_OUT_PATH, status: 303 };
+  return redirect(SIGN_OUT_PATH);
 }
