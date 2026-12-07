@@ -10,9 +10,10 @@ export interface ActivityDataset {
 
 const HASH_HEX_CHARS = 16;
 
-export const NO_ACTIVITY: ActivityLog = { record: async () => {} };
+export const NO_ACTIVITY: ActivityLog = { enabled: false, record: async () => {} };
 
 class DatasetActivityLog implements ActivityLog {
+  readonly enabled = true;
   private key: Promise<CryptoKey> | null = null;
   // A cell serves one user, so this holds one entry for its whole life.
   private readonly hashes = new Map<string, string>();

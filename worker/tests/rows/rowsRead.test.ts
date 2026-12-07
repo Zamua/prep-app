@@ -18,7 +18,7 @@ import { locateWorkerd, Workerd, type Tally } from './workerd.js';
 /** The requests a study session and card authoring send, and their ceilings. */
 const CEILINGS: Record<string, number> = {
   'session begin': 32,
-  'review submit': 30,
+  'review submit': 32,
   'session advance': 45,
   'mcp add card': 36,
   'in-app add card': 35,
@@ -31,8 +31,11 @@ interface RecordedDay {
   rec: Recorder;
 }
 
+/** Activity logging on, as a deploy that counts its use runs. */
+const loggingEnv = () => Object.assign(workerEnv(), { ACTIVITY: { writeDataPoint: () => {} }, ACTIVITY_SALT: 'rows' });
+
 async function recordDay(shape: AccountShape): Promise<RecordedDay> {
-  const account = await buildAccount(workerEnv(), shape);
+  const account = await buildAccount(loggingEnv(), shape);
   const snap = snapshot(account.storage);
   const rec = new Recorder(account.storage);
   const day = new Day(account.env, account);
@@ -72,7 +75,7 @@ const PAGE_WALKS: Record<string, string[]> = {
 };
 
 async function recordPages(reviewsPerCard: number): Promise<RecordedDay> {
-  const account = await buildLibrary(workerEnv(), reviewsPerCard);
+  const account = await buildLibrary(loggingEnv(), reviewsPerCard);
   const snap = snapshot(account.storage);
   const rec = new Recorder(account.storage);
   const day = new Day(account.env, account);
@@ -116,6 +119,8 @@ describe('the plans behind a study session and card authoring', () => {
 });
 
 const WORKERD = locateWorkerd();
+
+if (WORKERD === null) process.stderr.write('\nWARNING: rows-read ceilings SKIPPED, no workerd binary. Run `make setup`, or `make rows WORKERD=/path/to/workerd`.\n');
 
 describe.skipIf(WORKERD === null)('rows read per request, measured by workerd', () => {
   let workerd: Workerd;

@@ -488,7 +488,10 @@ range bounded by current work (cards due now, one session's answers, a
 `LIMIT`), never a table that grows with history. `tests/rows/` pins the
 study and authoring requests, the dashboard and the deck page: a plan
 check that always runs, and rows-read ceilings measured by replaying a
-recording in workerd (`make rows WORKERD=/path/to/workerd`). The deck page
+recording in workerd, with activity logging on. The `workerd` dev dependency
+runs them in `make test` and the pre-commit hook; `make rows` prints the
+figures (`WORKERD=/path/to/workerd` for another binary). Without a binary
+they are skipped with a warning. The deck page
 still lists every card of its deck, and the dashboard still counts a trivia
 deck's mastery from its cards.
 
@@ -598,8 +601,10 @@ header `X-Activity-Skip: 1` writes nothing either: `scripts/smoke.sh` and
 any scripted check against a deploy send it. Either setting
 absent, nothing is written, which is how tests and local dev run.
 
-The counts come from the id counters (`sqlite_sequence`) read before and
-after the work in `UserCell.reporting` (trivia answers from the trivia
+The counts come from the id counters (`sqlite_sequence`), read just before
+the first write to `reviews` or `decks` and again after the work, so a
+request that writes neither reads nothing (`adapters/sql/idMarks.ts`), as
+does one that reports nothing. The work runs in `UserCell.reporting` (trivia answers from the trivia
 repository's own count, since an answer updates a row instead of adding one), so every write path (pages, API,
 MCP, offline sync, imports, job steps) is counted without being
 instrumented. A new path that inserts reviews or decks outside
