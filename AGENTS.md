@@ -538,6 +538,16 @@ Code: `domain/abuse.ts` (what is a signal, the line shape),
 `runtime/abuseLog.ts` (the hook in `worker.ts`'s `fetch`, which never
 throws).
 
+**Security headers.** `runtime/securityHeaders.ts`, applied in `worker.ts`'s
+`handle` to every response except the `/metrics` scrape: HSTS (1 year,
+includeSubDomains), `nosniff`, `strict-origin-when-cross-origin`, and
+framing refused (`X-Frame-Options: DENY` plus an enforced
+`frame-ancestors 'none'`). The full content policy is
+`Content-Security-Policy-Report-Only` because templates still use inline
+scripts and handlers; it admits the Clerk frontend API host (from the
+publishable key) and Turnstile. Enforcing it means moving those to files or
+nonces first. A header a route sets itself wins.
+
 **Activity events.** With an Analytics Engine dataset bound as `ACTIVITY`
 and the secret `ACTIVITY_SALT` set, the user cell writes one data point
 per event: `indexes[0]` the actor hash (bare for `active`,
