@@ -106,6 +106,7 @@
   {% endif %}
 </head>
 <body class="page-{% block page_class %}default{% endblock %}"
+      {% if user %}data-account{% endif %}
       {% if user and user.editor_input_mode %}data-editor-mode="{{ user.editor_input_mode }}"{% endif %}>
   {# Masthead lives OUTSIDE .paper so its background + sticky shelf can
      span the full viewport width and meet the top edge of the screen.

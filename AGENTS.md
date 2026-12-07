@@ -273,7 +273,8 @@ behavior with no per-page boilerplate. A page-specific script in
 
 Hooks added for the content policy: `data-after-success` on an htmx form
 (`close-details`, `mark-suspended`, `unmark-suspended`) and
-`data-confirm` on the forget-device form.
+`data-confirm` on the forget-device form. `data-account` on `<body>` marks a
+render with an account (guest included); offline sync runs only there.
 
 Document a new `data-*` hook here when you add one.
 

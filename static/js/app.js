@@ -168,7 +168,7 @@ if (instantStartHook) {
 // asked to clear (templates/sign_out_interstitial.html).
 if (!window.__prepSuppressOfflineSync) {
   import("./offline/sync.js")
-    .then((m) => m.init())
+    .then((m) => m.init({hasAccount: document.body.hasAttribute("data-account")}))
     .catch((e) => console.warn("offline sync unavailable:", e));
 }
 
