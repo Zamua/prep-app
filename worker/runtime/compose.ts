@@ -45,7 +45,7 @@ import { NO_FUNDING } from '../app/agent/funding.js';
 import { StubWorkflowRunner } from './adapters/runnerStub.js';
 import { namespaceDirectory, namespaceJobs, namespaceLimiter, namespaceUserCells, NO_RETRY } from './adapters/cells.js';
 import { PROBE_GRAPHS, registerProbe } from './adapters/jobProbe.js';
-import { ClerkAccountDeleter, ClerkConfigError, ClerkProvider, ClerkVerifier, clerkConfig, frontendApiHost, type ClerkConfig } from './adapters/clerk.js';
+import { ClerkAccountDeleter, ClerkProvider, ClerkVerifier, clerkConfig, frontendApiHost, type ClerkConfig } from './adapters/clerk.js';
 import { clockFromEnv, FixedClock, parseFakeNow, SystemClock } from './adapters/clock.js';
 import { FakeIdentityProvider, NoIdentityProvider } from './adapters/fakeIdentity.js';
 import { FreeTierAgent, freeTierConfig, INSTANT_MAX_OUTPUT_TOKENS } from './adapters/agents/freeTier.js';
@@ -275,13 +275,7 @@ function accountDeleterOf(config: ClerkConfig | null, webhooksVerified: boolean,
 function clerkOrNull(env: Env, clock: Clock): { provider: ClerkProvider; config: ClerkConfig } | null {
   if (env.PREP_TEST_MODE === '1') return null;
   if (!(env.CLERK_ISSUER ?? '').trim()) return null;
-  let config: ClerkConfig;
-  try {
-    config = clerkConfig(env);
-  } catch (e) {
-    if (e instanceof ClerkConfigError) throw e;
-    throw e;
-  }
+  const config = clerkConfig(env);
   return { provider: new ClerkProvider(config, new ClerkVerifier(config, clock)), config };
 }
 

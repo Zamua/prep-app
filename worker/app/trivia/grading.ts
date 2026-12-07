@@ -149,9 +149,6 @@ export async function aiGrade(judge: Judge, input: GradeInput): Promise<Verdict>
   return { correct: judgement.correct, feedback: judgement.feedback, regex_update: regexUpdate };
 }
 
-/** The regrade path is the same call; the name keeps the dispute explicit. */
-export const aiRegrade = aiGrade;
-
 export async function gradeWithFallback(judge: Judge, q: Question, userAnswer: string): Promise<Verdict> {
   const regexVerdict = matchRegex(q.answer_regex, userAnswer);
   if (regexVerdict === true) return { correct: true, feedback: null, regex_update: null };

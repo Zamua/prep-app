@@ -5,16 +5,12 @@ import { assembleToken, maskToken, SECRET_BYTES } from '../../domain/pat.js';
 import { HTML, page, idParam, type PageRequest, type PageResult } from '../pageResult.js';
 import type { Hasher, Random, UserRepos } from '../ports.js';
 
-function render(repos: UserRepos, extra: { created_plaintext?: string | null; flash?: string | null } = {}): PageResult {
+export function apiSettings(repos: UserRepos, extra: { created_plaintext?: string | null; flash?: string | null } = {}): PageResult {
   return page('settings_api.html', {
     tokens: repos.tokens.list(),
     created_plaintext: extra.created_plaintext ?? null,
     flash: extra.flash ?? null,
   });
-}
-
-export function apiSettings(repos: UserRepos): PageResult {
-  return render(repos);
 }
 
 export async function apiTokenCreate(
@@ -25,7 +21,7 @@ export async function apiTokenCreate(
   const label = (req.form.get('label') ?? '').trim() || null;
   const token = assembleToken(deps.subject, deps.random.bytes(SECRET_BYTES));
   repos.tokens.insert(await deps.hasher.sha256Hex(token), maskToken(token), label);
-  return render(repos, { created_plaintext: token });
+  return apiSettings(repos, { created_plaintext: token });
 }
 
 export function apiTokenDelete(repos: UserRepos, req: PageRequest): PageResult {
@@ -33,5 +29,5 @@ export function apiTokenDelete(repos: UserRepos, req: PageRequest): PageResult {
   // The htmx form swaps `closest tr` with the body, so an empty 200
   // removes the row in place instead of scrolling to the top.
   if (req.hxHeader) return { text: '', status: 200, headers: { 'content-type': HTML } };
-  return render(repos, { flash: 'Token revoked.' });
+  return apiSettings(repos, { flash: 'Token revoked.' });
 }
