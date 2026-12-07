@@ -42,6 +42,18 @@ describe("no inline script", () => {
     expect(markup(source)).not.toMatch(HANDLER);
   });
 
+  // A classic script after the stylesheet holds the parser until the CSS is
+  // in, which the cross-document view-transition opt-in depends on.
+  it("the view-transition absorber follows the stylesheet it covers", () => {
+    const covered = documents.filter(([, source]) => markup(source).includes("view-transition-absorber.js"));
+    expect(covered.length).toBeGreaterThanOrEqual(2);
+    for (const [name, source] of covered) {
+      const html = markup(source);
+      expect(html.indexOf("/index.css"), name).toBeGreaterThan(-1);
+      expect(html.indexOf("view-transition-absorber.js"), name).toBeGreaterThan(html.indexOf("/index.css"));
+    }
+  });
+
   it("no static module uses a bare `@/` specifier, which needs an importmap", () => {
     for (const rel of walk(join(STATIC, "js")) as string[]) {
       if (rel.startsWith("vendor/") || !rel.endsWith(".js")) continue;

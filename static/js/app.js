@@ -80,7 +80,7 @@ if (landingDecks && !document.documentElement.hasAttribute("data-local-decks")) 
 // Forgetting the device and deleting the account both leave this
 // browser with no account to reach, so it must not keep a copy of the
 // cards it can still render. The snapshot is client-side, so the wipe
-// happens here, after the form's data-confirm prompt and before the
+// happens here, after the form's data-confirm prompt (when it has one) and before the
 // POST -- which is also the last moment the flush inside it can still
 // reach the server. The resubmit is a form.submit(), which fires no
 // event, so the prompt shows once.
@@ -90,7 +90,7 @@ if (forgetForm) {
   forgetForm.addEventListener("submit", (e) => {
     if (deciding || e.defaultPrevented) return;
     e.preventDefault();
-    if (!window.confirm(forgetForm.dataset.confirm)) return;
+    if (forgetForm.dataset.confirm && !window.confirm(forgetForm.dataset.confirm)) return;
     deciding = true;
     const button = forgetForm.querySelector("button");
     if (button) button.classList.add("is-loading");
