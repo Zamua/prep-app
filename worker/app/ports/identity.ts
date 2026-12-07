@@ -20,9 +20,12 @@ export interface SignInUrls {
   account: string | null;
 }
 
+/** A credential that could be neither accepted nor refused: the request fails, its sender stays who they were. */
+export class IdentityUnavailable extends Error {}
+
 export interface IdentityProvider {
   readonly name: string;
-  /** Never throws: a credential that fails verification is an unauthenticated request. */
+  /** A credential that fails verification is an unauthenticated request. Throws only IdentityUnavailable. */
   identify(request: Request): Promise<Identity | null>;
   /** The browser holds evidence of a session these credentials no longer prove. */
   hasDormantSession(request: Request): boolean;

@@ -444,6 +444,11 @@ Precedence, stated once in `app/auth/resolve.ts`:
 - **Clerk** when its five vars are set; otherwise `NoIdentityProvider`
   and the deploy is anonymous-only with no sign-in page. In test mode a
   `FakeIdentityProvider` reads a trusted header instead.
+- **"Cannot check" is not "signed out".** The verifier keeps the last
+  key set it fetched and retries a failed JWKS fetch once. With no key
+  that settles a token it throws `IdentityUnavailable`, which the entry
+  worker answers with 503: no redirect, no cookie change. A failed fetch
+  logs a `jwks-fetch-failed` line.
 - **The dormant step is load-bearing.** A returning user on a PWA cold
   launch has an expired session token and durable evidence of one.
   Falling through to a `prep_anon` cookie left on that browser would

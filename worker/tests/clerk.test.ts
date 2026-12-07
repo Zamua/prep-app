@@ -1,5 +1,6 @@
 import { generateKeyPairSync, sign as nodeSign, type KeyObject } from 'node:crypto';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { IdentityUnavailable } from '../app/ports';
 import { b64uEncode } from '../domain/base64';
 import {
   bearerOrSessionCookie,
@@ -17,7 +18,9 @@ import {
   type Jwk,
 } from '../runtime/adapters/clerk';
 import { FixedClock } from '../runtime/adapters/clock';
-import { req } from './helpers';
+import { composeWith } from '../runtime/compose';
+import worker from '../runtime/worker';
+import { fakeEnv, req } from './helpers';
 
 const NOW = new Date('2026-03-14T15:00:00Z');
 const clock = new FixedClock(NOW);
@@ -192,13 +195,89 @@ describe('the verifier', () => {
     expect(f.calls()).toBe(1);
   });
 
-  it('answers null when the JWKS cannot be read', async () => {
-    const failing = (async () => new Response('nope', { status: 500 })) as unknown as typeof fetch;
-    expect(await new ClerkVerifier(CONFIG, clock, failing).verify(jwt({ ...BASE }))).toBeNull();
-    const throwing = (async () => {
-      throw new Error('offline');
-    }) as unknown as typeof fetch;
-    expect(await new ClerkVerifier(CONFIG, clock, throwing).verify(jwt({ ...BASE }))).toBeNull();
+  describe('when the JWKS cannot be fetched', () => {
+    const forged = () => `${jwt({ ...BASE }).split('.').slice(0, 2).join('.')}.${b64uEncode(new Uint8Array(256))}`;
+    let down: boolean;
+    let failures: number;
+    let calls: number;
+    let verifier: ClerkVerifier;
+    let warn: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      down = false;
+      failures = 0;
+      calls = 0;
+      warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      verifier = new ClerkVerifier(CONFIG, clock, (async () => {
+        calls++;
+        if (down || failures-- > 0) return new Response('nope', { status: 502 });
+        return Response.json({ keys: [primary.jwk] });
+      }) as unknown as typeof fetch);
+    });
+    afterEach(() => warn.mockRestore());
+
+    it('retries once past a blip and logs the failure without the token', async () => {
+      failures = 1;
+      const token = jwt({ ...BASE });
+      expect(await verifier.verify(token)).not.toBeNull();
+      expect(calls).toBe(2);
+      expect(warn.mock.calls.map((c: unknown[]) => JSON.parse(c[0] as string))).toEqual([
+        { event: 'jwks-fetch-failed', attempt: 1, status: 502, kind: 'Error', message: 'HTTP 502' },
+      ]);
+    });
+
+    it('cannot say who the sender is with no keys at all', async () => {
+      down = true;
+      await expect(verifier.verify(jwt({ ...BASE }))).rejects.toThrow(IdentityUnavailable);
+      expect(calls).toBe(2);
+    });
+
+    it.each([
+      ['an error', async () => Promise.reject(new TypeError('offline'))],
+      ['an empty key set', async () => Response.json({ keys: [] })],
+      ['a body that is not JSON', async () => new Response('<html>')],
+    ])('treats %s as a failed fetch', async (_why, answer) => {
+      const broken = new ClerkVerifier(CONFIG, clock, answer as unknown as typeof fetch);
+      await expect(broken.verify(jwt({ ...BASE }))).rejects.toThrow(IdentityUnavailable);
+    });
+
+    it('still refuses an expired token, with no fetch', async () => {
+      down = true;
+      expect(await verifier.verify(jwt({ ...BASE, exp: unix - 10 }))).toBeNull();
+      expect(calls).toBe(0);
+    });
+
+    it('keeps the last good keys across a failed refetch', async () => {
+      const token = jwt({ ...BASE });
+      expect(await verifier.verify(token)).not.toBeNull();
+      down = true;
+      // An unknown kid forces a refetch, which fails.
+      await expect(verifier.verify(jwt({ ...BASE }, rotated))).rejects.toThrow(IdentityUnavailable);
+      expect(await verifier.verify(token)).not.toBeNull();
+      expect(await verifier.verify(forged())).toBeNull();
+      expect(calls).toBe(3);
+    });
+  });
+
+  it.each([
+    ['a page', '/', {}, 'text/html'],
+    ['a JSON endpoint', '/api/offline/snapshot', { accept: 'application/json' }, 'application/json'],
+    ['an htmx post', '/decks', { 'hx-request': 'true' }, 'application/json'],
+  ])('answers 503 to %s, never signed out', async (_why, path, extra, type) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const env = fakeEnv();
+    const down = (async () => new Response('nope', { status: 502 })) as unknown as typeof fetch;
+    composeWith(env, { identity: new ClerkProvider(CONFIG, new ClerkVerifier(CONFIG, new FixedClock(new Date()), down)) });
+    const live = jwt({ ...BASE, exp: Math.floor(Date.now() / 1000) + 60 });
+    const headers = { cookie: `__session=${live}; __client_uat=1`, ...(extra as Record<string, string>) };
+    const res = await worker.fetch(req(path, { method: path === '/decks' ? 'POST' : 'GET', headers }), env);
+    expect(res.status).toBe(503);
+    expect(res.headers.get('content-type')).toContain(type);
+    expect(res.headers.get('retry-after')).toBe('2');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('location')).toBeNull();
+    expect(res.headers.getSetCookie()).toEqual([]);
+    warn.mockRestore();
   });
 
   it('fetches the JWKS once for concurrent verifications', async () => {
