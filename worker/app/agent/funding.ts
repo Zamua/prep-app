@@ -5,7 +5,7 @@
 import { AgentUnavailable, type AgentConfig, type FundingTier, type UserRepos } from '../ports.js';
 
 /** Raised by a start no tier would fund. */
-export const NO_FUNDING = 'AI is not configured. Add a personal API key on /settings/agent, or ask the deploy admin to configure a shared tier.';
+export const NO_FUNDING = 'AI needs your own API key. Add one on /settings/agent to use this feature.';
 
 /** A guest's one AI path is the instant endpoint, which resolves the free
  * tier directly and never comes through here. */

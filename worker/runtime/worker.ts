@@ -64,7 +64,7 @@ export default {
     // Before composition, so a node that cannot configure itself still
     // reports, and outside the timing below, so the scraper is not most of
     // what the histogram holds.
-    const scrape = serveMetrics(request, url);
+    const scrape = serveMetrics(request, url, env);
     if (scrape) return scrape;
     // The runtime clock advances on I/O, so a request that does none records
     // as zero. Everything reaching storage or a cell is timed.

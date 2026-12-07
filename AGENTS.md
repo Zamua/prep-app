@@ -404,6 +404,8 @@ turns that answer into an adapter.
    account with no copy-paste.
 2. **Shared free tier**: one OpenAI-compatible endpoint configured by
    env (`PREP_FREE_INFERENCE_*`), capped per generation. Optional.
+   `PREP_FREE_INFERENCE_DISABLED=1` switches it off with its secrets still
+   bound: every AI surface then falls back to "add your own key".
 
 **BYOK is API keys only. Do not add a Claude-subscription provider.**
 A Claude Code OAuth token is rejected by the Messages API, and the one
@@ -506,7 +508,9 @@ one cached result (`SESSION_ROW`, the profile's `row()`).
 
 ## Observability
 
-`GET /metrics` serves Prometheus text exposition with three histogram
+`GET /metrics` needs `Authorization: Bearer $PREP_METRICS_TOKEN`; with
+the secret unset the path answers 404. It serves Prometheus text
+exposition with three histogram
 families: `prep_ai_grade_duration_seconds`,
 `prep_instant_generate_duration_seconds`, and
 `prep_http_request_duration_seconds`. Names, labels, buckets and help

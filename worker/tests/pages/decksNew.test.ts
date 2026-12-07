@@ -61,6 +61,14 @@ describe('POST /decks/new/srs', () => {
     expect(h.rendered()?.context['error']).toBe('Plan & generate needs a description for the AI to plan against.');
   });
 
+  it('treats a switched-off shared tier as no tier at all', async () => {
+    const h = await seeded('empty', { PREP_FREE_INFERENCE_DISABLED: '1' });
+    const refused = await h.post('/decks/new/srs', { name: 'ok', context_prompt: 'about things', action: 'plan' });
+    expect(refused.status).toBe(400);
+    expect(String(h.rendered()?.context['error'])).toContain('Plan & generate needs an AI agent');
+    expect(h.rendered()?.context['agent_available']).toBe(false);
+  });
+
   it('keeps the deck when the workflow will not start', async () => {
     const h = await seeded('empty');
     const res = await h.post('/decks/new/srs', { name: 'ok', context_prompt: 'about things', action: 'plan' });

@@ -13,6 +13,9 @@ export interface FreeTierEnv {
   PREP_FREE_INFERENCE_API_KEY?: string;
   PREP_FREE_INFERENCE_MODEL?: string;
   PREP_FREE_INFERENCE_EXTRA_BODY?: string;
+  /** '1' turns the tier off whatever else is set, so a deploy can stop
+   * spending the shared credential without unbinding it. */
+  PREP_FREE_INFERENCE_DISABLED?: string;
 }
 
 export type FreeTierConfig = CompatConfig;
@@ -36,6 +39,7 @@ export interface FreeTierOpts {
  * would be a deploy-wide 500 rather than a degraded feature. */
 export function freeTierConfig(env: FreeTierEnv, opts: FreeTierOpts = {}): FreeTierConfig | null {
   const warn = opts.warn ?? console.error;
+  if ((env.PREP_FREE_INFERENCE_DISABLED ?? '').trim() === '1') return null;
   const present: Record<string, string> = {
     PREP_FREE_INFERENCE_BASE_URL: (env.PREP_FREE_INFERENCE_BASE_URL ?? '').trim(),
     PREP_FREE_INFERENCE_API_KEY: (env.PREP_FREE_INFERENCE_API_KEY ?? '').trim(),
