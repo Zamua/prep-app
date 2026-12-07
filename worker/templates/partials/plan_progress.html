@@ -8,6 +8,7 @@
    - done / rejected / failed / gone: workflow ended.
 
    Inputs: wid, deck_name, progress (full dict). #}
+{%- import "macros/skipped.html" as skipped -%}
 {%- set _plan = progress.plan or [] -%}
 {%- set _total = progress.total or (_plan|length) -%}
 {%- set _generated = progress.generated_count or 0 -%}
@@ -137,6 +138,7 @@
       <p class="transform-applied">
         Generated {{ (progress.result.added_ids or [])|length }} card{{ '' if (progress.result.added_ids or [])|length == 1 else 's' }}.
       </p>
+      {{ skipped.skipped_note(progress.result.dropped) }}
       <div class="study-actions">
         <a class="btn btn-primary" href="{{ _root }}/deck/{{ deck_name }}">Open deck</a>
       </div>

@@ -1,0 +1,7 @@
+{# Says why a generation left fewer cards than asked for. Renders nothing
+   when none were skipped. #}
+{% macro skipped_note(count) -%}
+  {% if count %}
+    <p class="transform-notes">{{ count }} generated card{{ ' was skipped because it was' if count == 1 else 's were skipped because they were' }} malformed.</p>
+  {% endif %}
+{%- endmacro %}
