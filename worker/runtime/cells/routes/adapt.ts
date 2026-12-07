@@ -2,7 +2,7 @@
 // into the shape a page use case takes, and its answer turned back into the
 // router's `Handled`. No route logic lives here and no use case is named.
 import { AppError, type Problem } from '../../../app/errors.js';
-import type { PageRequest, PageResult, Upload } from '../../../app/pageResult.js';
+import type { FileKind, FileResult, PageRequest, PageResult, Upload, View } from '../../../app/pageResult.js';
 import type { UserRepos } from '../../../app/ports.js';
 import { parseMultipart } from '../../../domain/multipart.js';
 import { isoUtc } from '../../../domain/time.js';
@@ -17,6 +17,12 @@ const STATUS: Record<Problem, number> = {
   internal: 500,
   upstream_failed: 502,
   unavailable: 503,
+};
+
+const CONTENT_TYPE: Record<FileKind, string> = {
+  csv: 'text/csv; charset=utf-8',
+  prepdeck: 'application/zip',
+  apkg: 'application/octet-stream',
 };
 
 /** A urlencoded body, parsed once. Any other content type posts no fields,
@@ -45,14 +51,12 @@ export function cookiesOf(request: Request): Record<string, string> {
 }
 
 export async function pageRequestOf(req: CellRequest, parsed?: { form: URLSearchParams; upload: Upload | null }): Promise<PageRequest> {
-  const hxHeader = req.request.headers.get('hx-request');
   return {
     params: req.params,
     ids: req.ids,
     query: req.url.searchParams,
     form: parsed ? parsed.form : await formOf(req.request),
-    htmx: hxHeader === 'true',
-    hxHeader,
+    inPlace: req.request.headers.get('hx-request') === 'true',
     userAgent: req.request.headers.get('user-agent'),
     cookies: cookiesOf(req.request),
     now: isoUtc(req.clock.now()),
@@ -113,7 +117,7 @@ function multipartOf(bytes: Uint8Array, contentType: string): { form: URLSearchP
  * and an overflow renders `template` with the error the page already shows
  * for a refused import.
  */
-export function uploadRoute(method: string, pattern: string, gate: Gate, template: string, tooLarge: string, max: number, handler: Handler): Route {
+export function uploadRoute(method: string, pattern: string, gate: Gate, template: View, tooLarge: string, max: number, handler: Handler): Route {
   return {
     method,
     pattern,
@@ -150,6 +154,12 @@ function backTo(req: CellRequest, fallback: string): string {
   }
 }
 
+/** `no-store`: a download taken right after an edit has to see it. */
+function downloadOf({ name, kind, body }: FileResult['file']): Handled {
+  const headers = { 'content-type': CONTENT_TYPE[kind], 'content-disposition': `attachment; filename="${name}.${kind}"`, 'cache-control': 'no-store' };
+  return typeof body === 'string' ? { text: body, headers } : { bytes: body, headers };
+}
+
 function handled(result: PageResult, req: CellRequest): Handled {
   if ('redirect' in result) {
     return { redirect: result.back ? backTo(req, result.redirect) : result.redirect, status: 303, headers: result.headers };
@@ -157,7 +167,7 @@ function handled(result: PageResult, req: CellRequest): Handled {
   if ('page' in result) return { page: result.page, context: result.context, status: result.problem && STATUS[result.problem], headers: result.headers };
   if ('json' in result) return { json: result.json, status: result.status, headers: result.headers };
   if ('text' in result) return { text: result.text, status: result.status, headers: { 'content-type': HTML, ...result.headers } };
-  if ('bytes' in result) return { bytes: result.bytes, status: result.status, headers: result.headers };
+  if ('file' in result) return downloadOf(result.file);
   return { empty: true };
 }
 
