@@ -2,6 +2,10 @@
 // are the column names; a cell holds one user, so no row carries a user
 // column.
 
+import type { Session, SessionState, SessionStatus } from '../domain/study/session.js';
+
+export type { SessionState, SessionStatus };
+
 export const QUESTION_TYPES = ['code', 'mcq', 'multi', 'short'] as const;
 export type QuestionType = (typeof QUESTION_TYPES)[number];
 
@@ -147,22 +151,16 @@ export interface CardRow {
   learning_steps: number;
 }
 
-export type SessionStatus = 'active' | 'completed' | 'abandoned';
-export type SessionState = 'awaiting-answer' | 'grading' | 'showing-result';
-
 export interface StudySession {
   id: string;
   deck_id: number;
   created_at: string;
   last_active: string;
+  /** The two columns as stored, which the study payload reports. Behaviour
+   * reads `lifecycle`. */
   status: SessionStatus;
   state: SessionState;
-  current_question_id: number | null;
-  current_draft: string | null;
-  current_grading_workflow_id: string | null;
-  last_answered_qid: number | null;
-  last_answered_verdict: Record<string, unknown> | null;
-  last_answered_state: Record<string, unknown> | null;
+  lifecycle: Session;
   version: number;
   device_label: string | null;
 }

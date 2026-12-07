@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { gradingPoll, parseGradingWid } from '../../app/study/grading.js';
 import type { StudyDeps } from '../../app/study/api.js';
 import type { JobStatus, WorkflowRunner } from '../../app/ports.js';
-import { cell } from '../repos/setup.js';
+import { cell, storedSession } from '../repos/setup.js';
 
 /** The runner as this route sees it: `status` and nothing else. */
 function reading(rows: Record<string, JobStatus> = {}): WorkflowRunner {
@@ -37,7 +37,7 @@ async function graded(rows: (qid: number) => Record<string, JobStatus>): Promise
   const qid = c.repos.questions.add(deck, { type: 'short', prompt: 'Capital of Peru?', answer: 'Lima' });
   const sid = await c.repos.sessions.create(deck, 'iPhone');
   const wid = `grade-capitals-q${qid}-abcdef`;
-  const session = c.repos.sessions.get(sid)!;
+  const session = storedSession(c.repos, sid)!;
   c.repos.sessions.setGrading(sid, qid, wid, session.version);
   const d: StudyDeps = {
     repos: c.repos,
@@ -107,7 +107,7 @@ describe('GET /api/study/grading/{wid}', () => {
       json: { failed: { code: 'grading_failed', message: 'the grader returned nothing' } },
       status: 200,
     });
-    expect(d.repos.sessions.get(sid)!.state).not.toBe('grading');
+    expect(storedSession(d.repos, sid)!.state).not.toBe('grading');
   });
 
   it('reports a terminal job that produced no result, keeping the step error as the message', async () => {
@@ -118,7 +118,7 @@ describe('GET /api/study/grading/{wid}', () => {
       json: { failed: { code: 'grading_failed', message: 'the model refused' } },
       status: 200,
     });
-    expect(d.repos.sessions.get(sid)!.state).not.toBe('grading');
+    expect(storedSession(d.repos, sid)!.state).not.toBe('grading');
   });
 
   it('lands the verdict on the session and answers the revealed outcome', async () => {
@@ -132,7 +132,7 @@ describe('GET /api/study/grading/{wid}', () => {
     expect(res.json['idk']).toBe(false);
     expect((res.json['card'] as Record<string, unknown>)['answer']).toBe('Lima');
     expect(res.json['session']).toMatchObject({ id: sid, state: 'showing-result', deck_name: 'capitals' });
-    const s = d.repos.sessions.get(sid)!;
+    const s = storedSession(d.repos, sid)!;
     expect(s.last_answered_qid).toBe(qid);
     // Only the three FSRS columns the client renders travel; the rest of the
     // step's state stays in the ledger.

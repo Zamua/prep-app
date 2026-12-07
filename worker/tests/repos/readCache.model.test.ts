@@ -16,7 +16,7 @@ import { migrate, USER_MIGRATIONS, userRepos } from '../../runtime/adapters/sql/
 import { ReadCachingStorage, readCacheOf } from '../../runtime/adapters/sql/readCache.js';
 import { Db } from '../../runtime/adapters/sql/storage.js';
 import { FakeCellStorage } from '../fakes/sqlStorage.js';
-import { D, H, M, MutableClock, TEST_NOW, USER } from './setup.js';
+import { D, H, M, MutableClock, TEST_NOW, USER, storedSession } from './setup.js';
 
 const iso = (ms: number) => new Date(ms).toISOString().replace('.000Z', '+00:00');
 
@@ -141,7 +141,7 @@ const STEPS: Record<string, [weight: number, step: Step]> = {
   study: [
     12,
     async (w, r) => {
-      const open = [...w.sessions].filter(([sid]) => w.repos.sessions.get(sid)?.status === 'active');
+      const open = [...w.sessions].filter(([sid]) => storedSession(w.repos, sid)?.status === 'active');
       if (open.length === 0 || r() < 0.15) {
         const deck = pick(r, srsDecks(w));
         if (deck === undefined) return;
@@ -150,7 +150,7 @@ const STEPS: Record<string, [weight: number, step: Step]> = {
         return;
       }
       const [sid, deck] = pick(r, open)!;
-      let s = w.repos.sessions.get(sid)!;
+      let s = storedSession(w.repos, sid)!;
       if (s.current_question_id !== null && s.state === 'awaiting-answer') {
         const qid = s.current_question_id;
         const result = r() < 0.7 ? 'right' : 'wrong';
@@ -158,11 +158,11 @@ const STEPS: Record<string, [weight: number, step: Step]> = {
           const recorded = w.repos.reviews.record(qid, result, 'a');
           w.repos.sessions.recordAnswerSync(sid, qid, s.version, 'a', { result }, recorded as unknown as Record<string, unknown>);
         });
-        s = w.repos.sessions.get(sid)!;
+        s = storedSession(w.repos, sid)!;
       }
       const expected = candidates(w, sid, deck);
       w.repos.sessions.advance(sid, s.version);
-      const next = w.repos.sessions.get(sid)!.current_question_id;
+      const next = storedSession(w.repos, sid)!.current_question_id;
       if (expected.size === 0) expect(next).toBeNull();
       else expect(expected.has(next!)).toBe(true);
     },

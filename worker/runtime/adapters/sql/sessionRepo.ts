@@ -21,20 +21,30 @@ function decodeJson(v: unknown): Record<string, unknown> | null {
 const asString = (v: unknown): string | null => (v == null ? null : String(v));
 const num = (v: unknown): number | null => (v == null ? null : Number(v));
 
-function rowToSession(r: Row): StudySession {
-  return {
-    id: String(r['id']),
-    deck_id: Number(r['deck_id']),
-    created_at: String(r['created_at']),
-    last_active: String(r['last_active']),
-    status: ((r['status'] as string | null) || 'active') as SessionStatus,
-    state: ((r['state'] as string | null) || 'awaiting-answer') as SessionState,
+const statusOf = (r: Row): SessionStatus => ((r['status'] as string | null) || 'active') as SessionStatus;
+const stateOf = (r: Row): SessionState => ((r['state'] as string | null) || 'awaiting-answer') as SessionState;
+
+const lifecycleOf = (r: Row): Session =>
+  sessionOf({
+    status: statusOf(r),
+    state: stateOf(r),
     current_question_id: num(r['current_question_id']),
     current_draft: asString(r['current_draft']),
     current_grading_workflow_id: asString(r['current_grading_workflow_id']),
     last_answered_qid: num(r['last_answered_qid']),
     last_answered_verdict: decodeJson(r['last_answered_verdict']),
     last_answered_state: decodeJson(r['last_answered_state']),
+  });
+
+function rowToSession(r: Row): StudySession {
+  return {
+    id: String(r['id']),
+    deck_id: Number(r['deck_id']),
+    created_at: String(r['created_at']),
+    last_active: String(r['last_active']),
+    status: statusOf(r),
+    state: stateOf(r),
+    lifecycle: lifecycleOf(r),
     version: Number(r['version'] || 1),
     device_label: asString(r['device_label']),
   };
@@ -47,8 +57,8 @@ function rowToRecent(r: Row): RecentSession {
     deck_name: String(r['deck_name']),
     deck_display_name: asString(r['deck_display_name']),
     last_active: String(r['last_active']),
-    status: ((r['status'] as string | null) || 'active') as SessionStatus,
-    state: ((r['state'] as string | null) || 'awaiting-answer') as SessionState,
+    status: statusOf(r),
+    state: stateOf(r),
     device_label: asString(r['device_label']),
     current_question_id: num(r['current_question_id']),
     current_prompt: asString(r['current_prompt']),
@@ -193,7 +203,7 @@ export class SqlSessionRepo implements SessionRepo {
       }
       const version = Number(row['version'] || 1);
       if (expected !== null && version !== expected) throw new StaleVersionError(version);
-      const session = sessionOf(rowToSession(row));
+      const session = lifecycleOf(row);
       const move = next(session, typeof e === 'function' ? e(session) : e);
       if ('refused' in move) {
         if (expected === null) return null;
@@ -232,7 +242,7 @@ export class SqlSessionRepo implements SessionRepo {
     const row = this.db.first(SESSION_ROW, sid);
     if (!row) throw new SessionNotFound(`session ${sid} not found for user`);
     const version = Number(row['version'] || 1);
-    if (version !== expected || 'refused' in next(sessionOf(rowToSession(row)), e)) throw new StaleVersionError(version);
+    if (version !== expected || 'refused' in next(lifecycleOf(row), e)) throw new StaleVersionError(version);
   }
 
   assertAnswerable(sid: string, questionId: number, expectedVersion: number): void {
