@@ -88,6 +88,9 @@ export async function applyImage(storage: CellStorage, image: CellImage): Promis
   storage.transactionSync(() => {
     // Tables go in name order, which is not foreign-key order.
     storage.sql.exec('PRAGMA defer_foreign_keys = ON');
+    // The image holds what the triggers already did, so none may act again.
+    const triggers = storage.sql.exec<{ name: string; sql: string }>("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name").toArray();
+    for (const t of triggers) storage.sql.exec(`DROP TRIGGER "${t.name}"`);
     for (const [name, t] of Object.entries(image.tables)) {
       if (ACTIVATION_TABLES.has(name)) continue;
       const insert = `INSERT INTO "${name}" (${t.columns.map((c) => `"${c}"`).join(', ')}) VALUES (${t.columns.map(() => '?').join(', ')})`;
@@ -100,6 +103,7 @@ export async function applyImage(storage: CellStorage, image: CellImage): Promis
       storage.sql.exec('DELETE FROM sqlite_sequence WHERE name = ?', name);
       storage.sql.exec('INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)', name, seq);
     }
+    for (const t of triggers) storage.sql.exec(t.sql);
   });
   for (const [key, val] of Object.entries(image.kv)) await storage.put(key, val);
   return { restored: true, rows };

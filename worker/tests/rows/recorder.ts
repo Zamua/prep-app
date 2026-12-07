@@ -12,6 +12,7 @@ export interface Statement {
 export interface Snapshot {
   tables: { name: string; sql: string; columns: string[]; rows: unknown[][] }[];
   indexes: string[];
+  triggers: string[];
   sequences: { name: string; seq: number }[];
 }
 
@@ -27,7 +28,8 @@ export function snapshot(storage: FakeCellStorage): Snapshot {
   });
   const indexes = (db.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL ORDER BY rowid").all() as { sql: string }[]).map((i) => i.sql);
   const sequences = db.prepare('SELECT name, seq FROM sqlite_sequence').all() as { name: string; seq: number }[];
-  return { tables, indexes, sequences };
+  const triggers = (db.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' ORDER BY rowid").all() as { sql: string }[]).map((t) => t.sql);
+  return { tables, indexes, triggers, sequences };
 }
 
 export class Recorder {

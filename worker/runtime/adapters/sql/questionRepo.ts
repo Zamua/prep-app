@@ -147,11 +147,12 @@ export class SqlQuestionRepo implements QuestionRepo {
         `SELECT q.id, q.type, q.prompt, q.suspended, q.answer, q.choices,
                 ${DECK_CARD_FIELDS.map((f) => `q.${f}`).join(', ')},
                 cards.step, cards.next_due, cards.last_review,
-                COUNT(r.id) AS attempts,
-                SUM(CASE WHEN r.result = 'right' THEN 1 ELSE 0 END) AS rights
+                COALESCE(cards.review_count, 0) + COUNT(r.id) AS attempts,
+                CASE WHEN COALESCE(cards.review_count, 0) + COUNT(r.id) > 0
+                     THEN COALESCE(cards.right_count, 0) + COALESCE(SUM(r.result = 'right'), 0) END AS rights
            FROM questions q
            LEFT JOIN cards ON cards.question_id = q.id
-           LEFT JOIN reviews r ON r.question_id = q.id
+           LEFT JOIN reviews r ON r.question_id = q.id AND r.id > COALESCE(cards.counted_through, 0)
           WHERE q.deck_id = ?
           GROUP BY q.id
           ORDER BY cards.next_due ASC, q.id ASC`,

@@ -6,7 +6,7 @@ import { keepsFloor } from '../../runtime/adapters/sql/dueFloor.js';
 import { windowHolds } from '../../runtime/adapters/sql/dueWindow.js';
 import { migrate, USER_MIGRATIONS } from '../../runtime/adapters/sql/index.js';
 import { WRITE_SCHEDULED } from '../../runtime/adapters/sql/cardRepo.js';
-import { CASCADES, ReadCachingStorage, VOLATILE_FUNCTIONS } from '../../runtime/adapters/sql/readCache.js';
+import { CASCADES, ReadCachingStorage, TRIGGERED, VOLATILE_FUNCTIONS } from '../../runtime/adapters/sql/readCache.js';
 import { RECORD_ANSWER } from '../../runtime/adapters/sql/sessionRepo.js';
 import { FakeCellStorage } from '../fakes/sqlStorage.js';
 
@@ -112,9 +112,18 @@ describe('what the cache rests on', () => {
     expect(sorted(found)).toEqual(sorted(CASCADES));
   });
 
-  it('holds no trigger, no view and no table that replaces on a plain insert', () => {
+  it('TRIGGERED is every table a trigger writes besides its own', () => {
+    const found: Record<string, Set<string>> = {};
+    for (const t of schema().prepare("SELECT tbl_name, sql FROM sqlite_master WHERE type = 'trigger'").all() as { tbl_name: string; sql: string }[]) {
+      const body = t.sql.slice(t.sql.search(/\bBEGIN\b/));
+      for (const m of body.matchAll(/\b(?:INSERT\s+INTO|DELETE\s+FROM|UPDATE(?!\s+SET))\s+(\w+)/gi)) (found[t.tbl_name] ??= new Set()).add(m[1]!);
+    }
+    expect(Object.fromEntries(Object.entries(found).map(([k, v]) => [k, [...v].sort()]))).toEqual(TRIGGERED);
+  });
+
+  it('holds no view and no table that replaces on a plain insert', () => {
     const db = schema();
-    expect(db.prepare("SELECT name FROM sqlite_master WHERE type IN ('trigger', 'view')").all()).toEqual([]);
+    expect(db.prepare("SELECT name FROM sqlite_master WHERE type = 'view'").all()).toEqual([]);
     for (const { sql } of db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND sql IS NOT NULL").all() as { sql: string }[]) {
       expect(sql).not.toMatch(/ON\s+CONFLICT\s+REPLACE/i);
     }

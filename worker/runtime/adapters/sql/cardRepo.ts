@@ -27,8 +27,14 @@ export const COUNT_DUE = `SELECT COUNT(*) AS n FROM (
 export const NEXT_DUE = `SELECT cards.next_due AS nd FROM cards CROSS JOIN questions q ON q.id = cards.question_id JOIN decks d ON d.id = q.deck_id
         WHERE COALESCE(q.suspended, 0) = 0 AND COALESCE(d.deck_type, 'srs') = 'srs' AND cards.next_due > ?`;
 
-/** A review's write: `next_due` is the second binding. */
-export const WRITE_SCHEDULED = `UPDATE cards SET step = ?, next_due = ?, last_review = ?, stability = ?, difficulty = ?, fsrs_state = ?, learning_steps = ? WHERE question_id = ?`;
+/** A review's write: `next_due` is the second binding. The same row write
+ * folds the card's uncounted reviews, the one just inserted among them, into
+ * its counters, so counting them costs no row of its own. */
+export const WRITE_SCHEDULED = `UPDATE cards SET step = ?, next_due = ?, last_review = ?, stability = ?, difficulty = ?, fsrs_state = ?, learning_steps = ?,
+        (review_count, right_count, counted_through) = (
+          SELECT cards.review_count + COUNT(*), cards.right_count + COALESCE(SUM(r.result = 'right'), 0), COALESCE(MAX(r.id), cards.counted_through)
+            FROM reviews r WHERE r.question_id = cards.question_id AND r.id > cards.counted_through)
+  WHERE question_id = ?`;
 
 /** Whole minutes from `now` to a stored due stamp, at least one; null for none. */
 export function minutesUntil(raw: unknown, now: Date): number | null {

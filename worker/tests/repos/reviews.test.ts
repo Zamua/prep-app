@@ -20,7 +20,7 @@ describe('ReviewRepo.record', () => {
       stability: 2.3065,
       difficulty: 2.11810397,
       fsrs_state: 1,
-      learning_steps: 1,
+      learning_steps: 1, review_count: 1, right_count: 1, counted_through: 1,
     });
   });
 
@@ -36,7 +36,7 @@ describe('ReviewRepo.record', () => {
       stability: 0.57129918,
       difficulty: 7.39450274,
       fsrs_state: 1,
-      learning_steps: 0,
+      learning_steps: 0, review_count: 2, right_count: 1, counted_through: 2,
     });
     expect(storage.rows('reviews').map(({ id: _id, ...r }) => r)).toEqual([
       { question_id: qid, ts: '2026-03-14T15:00:00+00:00', result: 'right', user_answer: 'a', grader_notes: '' },

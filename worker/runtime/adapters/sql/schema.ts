@@ -41,6 +41,28 @@ CREATE INDEX IF NOT EXISTS idx_trivia_queue_unanswered ON trivia_queue(question_
 CREATE INDEX IF NOT EXISTS idx_active_workflows_type_deck ON active_workflows(workflow_type, deck_id, started_at);
 `;
 
+/**
+ * Cards per deck, kept by triggers so every way a question arrives, leaves or
+ * moves counts itself. Derived, so not a data table: a copy of the data tables
+ * rebuilds it. The read cache is told of these writes in `TRIGGERED`.
+ */
+export const DECK_COUNTS = `
+CREATE TABLE IF NOT EXISTS deck_card_counts (
+  deck_id INTEGER PRIMARY KEY REFERENCES decks(id) ON DELETE CASCADE,
+  cards   INTEGER NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS trg_deck_counts_insert AFTER INSERT ON questions BEGIN
+  INSERT INTO deck_card_counts (deck_id, cards) VALUES (NEW.deck_id, 1) ON CONFLICT(deck_id) DO UPDATE SET cards = cards + 1;
+END;
+CREATE TRIGGER IF NOT EXISTS trg_deck_counts_delete AFTER DELETE ON questions BEGIN
+  UPDATE deck_card_counts SET cards = cards - 1 WHERE deck_id = OLD.deck_id;
+END;
+CREATE TRIGGER IF NOT EXISTS trg_deck_counts_move AFTER UPDATE OF deck_id ON questions WHEN OLD.deck_id IS NOT NEW.deck_id BEGIN
+  UPDATE deck_card_counts SET cards = cards - 1 WHERE deck_id = OLD.deck_id;
+  INSERT INTO deck_card_counts (deck_id, cards) VALUES (NEW.deck_id, 1) ON CONFLICT(deck_id) DO UPDATE SET cards = cards + 1;
+END;
+`;
+
 export const USER_SCHEMA = `
 CREATE TABLE IF NOT EXISTS profile (
   id                   TEXT PRIMARY KEY,
@@ -91,7 +113,7 @@ CREATE TABLE IF NOT EXISTS questions (
   answer_regex TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_questions_deck ON questions(deck_id);
-
+${DECK_COUNTS}
 CREATE TABLE IF NOT EXISTS cards (
   question_id INTEGER PRIMARY KEY REFERENCES questions(id) ON DELETE CASCADE,
   step        INTEGER NOT NULL DEFAULT 0,
@@ -100,7 +122,10 @@ CREATE TABLE IF NOT EXISTS cards (
   stability   REAL,
   difficulty  REAL,
   fsrs_state  INTEGER NOT NULL DEFAULT 1,
-  learning_steps INTEGER NOT NULL DEFAULT 0
+  learning_steps INTEGER NOT NULL DEFAULT 0,
+  review_count    INTEGER NOT NULL DEFAULT 0,
+  right_count     INTEGER NOT NULL DEFAULT 0,
+  counted_through INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_cards_due ON cards(next_due);
 

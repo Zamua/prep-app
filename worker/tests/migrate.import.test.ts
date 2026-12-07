@@ -425,7 +425,7 @@ describe('the second pass', () => {
    * moves. Nothing about the row's identity changes. */
   function studied(u: UserExport): Row {
     const card = u.tables['cards']![1]!;
-    return { ...card, step: Number(card['step']) + 5, next_due: '2026-12-01T00:00:00+00:00', last_review: '2026-08-27T10:00:00+00:00', stability: 42.5, difficulty: 6.25, fsrs_state: 2, learning_steps: 0 };
+    return { ...card, step: Number(card['step']) + 5, next_due: '2026-12-01T00:00:00+00:00', last_review: '2026-08-27T10:00:00+00:00', stability: 42.5, difficulty: 6.25, fsrs_state: 2, learning_steps: 0, review_count: 0, right_count: 0, counted_through: 0 };
   }
 
   it('carries a changed row, which is the only reason the pass exists', async () => {

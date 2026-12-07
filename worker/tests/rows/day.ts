@@ -95,6 +95,10 @@ export class Day {
 
   // ---- reads ----------------------------------------------------------------
 
+  async get(path: string): Promise<void> {
+    await this.send(path, {});
+  }
+
   async dashboard(): Promise<void> {
     await this.send('/', { headers: { accept: 'text/html' } });
   }

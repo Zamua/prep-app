@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { workerEnv } from '../api/harness.js';
 import { buildAccount, DECKS, NOW, REALISTIC, type Account, type AccountShape } from './account.js';
 import { Day } from './day.js';
+import { BIG_CARDS, BIG_DECK, buildLibrary } from './library.js';
 import { unboundedLoops } from './plans.js';
 import { Recorder, snapshot, type Snapshot } from './recorder.js';
 import { locateWorkerd, Workerd, type Tally } from './workerd.js';
@@ -54,15 +55,55 @@ async function recordDay(shape: AccountShape): Promise<RecordedDay> {
   return { account, snap, rec };
 }
 
+/** The page reads on a large library, and their ceilings. A listed card costs
+ * four rows: its question through the index, its schedule, and the seek for
+ * reviews its counters have not taken in. */
+const PAGE_CEILINGS: Record<string, number> = {
+  dashboard: 1_100,
+  'deck page': 4 * BIG_CARDS + 100,
+};
+
+/** The loops on those pages that still grow with what the account holds. */
+const PAGE_WALKS: Record<string, string[]> = {
+  // A trivia deck's mastery figures are counted from its cards.
+  dashboard: ['questions: SEARCH q USING COVERING INDEX idx_questions_deck (deck_id=?)'],
+  // The page lists every card of its deck.
+  'deck page': ['questions: SEARCH q USING INDEX idx_questions_deck (deck_id=?)'],
+};
+
+async function recordPages(reviewsPerCard: number): Promise<RecordedDay> {
+  const account = await buildLibrary(workerEnv(), reviewsPerCard);
+  const snap = snapshot(account.storage);
+  const rec = new Recorder(account.storage);
+  const day = new Day(account.env, account);
+  await rec.during('dashboard', () => day.dashboard());
+  await rec.during('deck page', () => day.deckPage(BIG_DECK));
+  return { account, snap, rec };
+}
+
 const HISTORY: AccountShape = { ...REALISTIC, history: 3 };
 
 let lived: RecordedDay;
 let older: RecordedDay;
+let library: RecordedDay;
+let studiedLibrary: RecordedDay;
 
 beforeAll(async () => {
   lived = await recordDay(REALISTIC);
   older = await recordDay(HISTORY);
+  library = await recordPages(10);
+  studiedLibrary = await recordPages(30);
 }, 60_000);
+
+describe('the plans behind the dashboard and the deck page', () => {
+  for (const [label, walks] of Object.entries(PAGE_WALKS)) {
+    it(`${label}: nothing grows with the account but what is listed here`, () => {
+      const statements = library.rec.statements.filter((s) => s.label === label);
+      expect(statements.length).toBeGreaterThan(0);
+      expect(unboundedLoops(library.account.storage.db, statements)).toEqual(walks);
+    });
+  }
+});
 
 describe('the plans behind a study session and card authoring', () => {
   for (const label of Object.keys(CEILINGS)) {
@@ -86,7 +127,7 @@ describe.skipIf(WORKERD === null)('rows read per request, measured by workerd', 
 
   beforeAll(async () => {
     workerd = await Workerd.start(WORKERD!);
-    for (const day of [lived, older]) tallies.set(day, await workerd.replay(day.snap, day.rec.statements, day.rec.counts));
+    for (const day of [lived, older, library, studiedLibrary]) tallies.set(day, await workerd.replay(day.snap, day.rec.statements, day.rec.counts));
     if (process.env['PREP_ROWS_REPORT']) {
       const rows = [...tallies.get(lived)!.keys()].map((label) => ({
         label,
@@ -95,6 +136,7 @@ describe.skipIf(WORKERD === null)('rows read per request, measured by workerd', 
         written: Math.round(tallies.get(lived)!.get(label)!.written / tallies.get(lived)!.get(label)!.requests),
       }));
       console.table(rows);
+      console.table(Object.keys(PAGE_CEILINGS).map((label) => ({ label, '10 reviews a card': perRequest(library, label), '30 reviews a card': perRequest(studiedLibrary, label) })));
     }
   }, 60_000);
 
@@ -107,22 +149,33 @@ describe.skipIf(WORKERD === null)('rows read per request, measured by workerd', 
     });
   }
 
-  it('dashboard: one row per card it totals and two per card due, never the review history', () => {
+  for (const [label, ceiling] of Object.entries(PAGE_CEILINGS)) {
+    it(`${label} on a large library: at most ${ceiling} rows, however long the history`, () => {
+      expect(perRequest(library, label)).toBeLessThanOrEqual(ceiling);
+      expect(perRequest(studiedLibrary, label)).toBe(perRequest(library, label));
+    });
+  }
+
+  it('dashboard: two rows per card due and per trivia card, never the review history', () => {
     for (const day of [lived, older]) {
       const db = day.account.storage.db;
-      const cards = (db.prepare('SELECT COUNT(*) AS n FROM questions').get() as { n: number }).n;
+      const trivia = (db.prepare('SELECT COUNT(*) AS n FROM trivia_queue').get() as { n: number }).n;
       const due = (db.prepare('SELECT COUNT(*) AS n FROM cards WHERE next_due <= ?').get(NOW.replace('Z', '+00:00')) as { n: number }).n;
-      expect(perRequest(day, 'dashboard')).toBeLessThanOrEqual(1.5 * cards + 2 * due + 200);
+      expect(perRequest(day, 'dashboard')).toBeLessThanOrEqual(2 * trivia + 2 * due + 200);
     }
   });
 
-  it("deck page: bounded by that deck's own cards and their reviews", () => {
+  it("deck page: bounded by that deck's own cards", () => {
     for (const day of [lived, older]) {
       const db = day.account.storage.db;
       const deck = day.account.deckIds.get(DECKS[1]!)!;
       const cards = (db.prepare('SELECT COUNT(*) AS n FROM questions WHERE deck_id = ?').get(deck) as { n: number }).n;
-      const reviews = (db.prepare('SELECT COUNT(*) AS n FROM reviews r JOIN questions q ON q.id = r.question_id WHERE q.deck_id = ?').get(deck) as { n: number }).n;
-      expect(perRequest(day, 'deck page')).toBeLessThanOrEqual(4 * cards + 1.5 * reviews + 100);
+      // The recorded day's settled history is imported, so each of those cards
+      // still reads its five reviews until it is next studied.
+      const uncounted = (
+        db.prepare('SELECT COUNT(*) AS n FROM reviews r JOIN cards c ON c.question_id = r.question_id JOIN questions q ON q.id = r.question_id WHERE q.deck_id = ? AND r.id > c.counted_through').get(deck) as { n: number }
+      ).n;
+      expect(perRequest(day, 'deck page')).toBeLessThanOrEqual(4 * cards + 1.5 * uncounted + 100);
     }
   });
 });

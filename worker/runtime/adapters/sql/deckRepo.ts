@@ -152,10 +152,10 @@ export class SqlDeckRepo implements DeckRepo {
   }
 
   listSummaries(): DeckSummary[] {
-    // Three reads rather than one join over every card: totals off the deck
-    // index alone, and dues off the due index, which holds only due cards.
+    // Three reads rather than one join over every card: totals off the kept
+    // per-deck counts, and dues off the due index, which holds only due cards.
     const totals = new Map(
-      this.db.all<{ deck_id: number; n: number }>('SELECT deck_id, COUNT(*) AS n FROM questions GROUP BY deck_id').map((r) => [Number(r.deck_id), Number(r.n)]),
+      this.db.all<{ deck_id: number; n: number }>('SELECT deck_id, cards AS n FROM deck_card_counts').map((r) => [Number(r.deck_id), Number(r.n)]),
     );
     const dues = new Map(
       this.db

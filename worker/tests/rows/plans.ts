@@ -13,7 +13,7 @@ import type { Statement } from './recorder.js';
 
 /** Tables a request may read whole: one row, or one row per deck, device or
  * table. */
-export const SMALL_TABLES = new Set(['profile', 'tombstone', 'schema_version', 'decks', 'push_subscriptions', 'byok_credentials', 'sqlite_sequence']);
+export const SMALL_TABLES = new Set(['profile', 'tombstone', 'schema_version', 'decks', 'push_subscriptions', 'deck_card_counts', 'byok_credentials', 'sqlite_sequence']);
 
 /** Index walks bounded by current work rather than by history, keyed by the
  * index and the constraint the plan walks it with, or by the index alone for a
@@ -21,6 +21,7 @@ export const SMALL_TABLES = new Set(['profile', 'tombstone', 'schema_version', '
 export const BOUNDED_WALKS: Record<string, string> = {
   'idx_cards_due (next_due<?)': 'the cards due now',
   'idx_cards_due (next_due>? AND next_due<?)': 'the due cards of one hour',
+  'idx_reviews_q (question_id=? AND rowid>?)': "one card's reviews not yet in its counters",
   idx_notifications_log_unseen: 'notifications not yet seen',
   idx_trivia_queue_unanswered: 'trivia not yet answered',
   'idx_active_workflows_type_deck (workflow_type=? AND deck_id>?)': 'refill jobs not yet pruned',
@@ -28,6 +29,7 @@ export const BOUNDED_WALKS: Record<string, string> = {
   'idx_sessions_status (status=? AND last_active<?)': 'active sessions',
   'idx_sessions_deck (deck_id=? AND status=?)': "one deck's active sessions",
   'idx_trivia_sessions_status (status=?)': 'active trivia sessions',
+  'idx_trivia_sessions_status (status=? AND last_active<?)': 'active trivia sessions',
   'idx_trivia_sessions_deck_status (deck_id=? AND status=?)': "one deck's active trivia sessions",
   'sqlite_autoindex_study_session_answers_1 (session_id=?)': "one session's answers",
 };
@@ -44,6 +46,13 @@ function aliases(sql: string): Map<string, string> {
   }
   return out;
 }
+
+/** An insert into a table with triggers is planned with a scan of each
+ * foreign-key child, which the runtime skips unless a violation is pending. A
+ * new row has no children, so none is: the measured ceilings hold this. */
+const GUARDED_CHILD_CHECKS: Record<string, readonly string[]> = {
+  questions: ['reviews', 'study_session_answers', 'study_sessions'],
+};
 
 function isScript(sql: string): boolean {
   return sql.replace(/--[^\n]*/g, '').trim().replace(/;\s*$/, '').includes(';');
@@ -71,7 +80,9 @@ export function unboundedLoops(db: Database.Database, statements: readonly State
     const steps = (db.prepare(`EXPLAIN QUERY PLAN ${s.sql}`).all(...s.bindings.map(toBinding)) as { detail: string }[]).map((r) => r.detail);
     const limited = /\bLIMIT\b/i.test(s.sql) && !steps.some((d) => d.includes('TEMP B-TREE'));
     const names = aliases(s.sql);
+    const guarded = GUARDED_CHILD_CHECKS[/^\s*INSERT INTO (\w+)/i.exec(s.sql)?.[1] ?? ''] ?? [];
     for (const step of steps) {
+      if (guarded.includes(/^(?:SCAN|SEARCH) (\w+)/.exec(step)?.[1] ?? '')) continue;
       const scan = /^SCAN (\w+)(?: USING (?:COVERING )?INDEX (\w+))?$/.exec(step);
       if (scan) {
         const table = names.get(scan[1]!) ?? scan[1]!;
