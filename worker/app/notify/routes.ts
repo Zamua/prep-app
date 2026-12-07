@@ -5,6 +5,7 @@ import { detail, json, type ApiResult } from '../http.js';
 import type { UserRepos, WebPush } from '../ports.js';
 import { PrefsInvalid, validatePrefs } from './prefs.js';
 import type { Subscription } from './requests.js';
+import { isRecord } from '../../domain/records.js';
 
 export interface NotifyDeps {
   repos: UserRepos;
@@ -34,9 +35,9 @@ export function notifySettings(deps: NotifyDeps): ApiResult {
 
 /** Merge over the stored prefs so the scheduler-only fields survive. */
 export function savePrefs(deps: NotifyDeps, body: unknown): ApiResult {
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) return detail(400, 'expected an object');
+  if (!isRecord(body)) return detail(400, 'expected an object');
   const existing = deps.repos.prefs.getNotificationPrefs();
-  const merged: Record<string, unknown> = { ...DEFAULT_NOTIFICATION_PREFS, ...existing, ...(body as Record<string, unknown>) };
+  const merged: Record<string, unknown> = { ...DEFAULT_NOTIFICATION_PREFS, ...existing, ...body };
   // Scheduler-managed state stays untouched even when the client sends it.
   merged['last_digest_date'] = existing.last_digest_date;
   merged['last_when_ready_at'] = existing.last_when_ready_at;

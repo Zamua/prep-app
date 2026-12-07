@@ -4,6 +4,7 @@
 import type { ReviewResult } from '../entities.js';
 import { json, Refused } from '../http.js';
 import { asInt, boolType, intType, missing, RequestValidationError, stringType, type ValidationDetail } from '../validation.js';
+import { asRecord } from '../../domain/records.js';
 
 export interface BeginBody {
   /** Abandon the open session and start over. */
@@ -44,8 +45,6 @@ export interface AuthorBody {
 
 type Fields = Record<string, unknown>;
 
-const fields = (body: unknown): Fields => (typeof body === 'object' && body !== null && !Array.isArray(body) ? (body as Fields) : {});
-
 const invalid = (detail: ValidationDetail): RequestValidationError => new RequestValidationError([detail]);
 
 const refuse = (code: string, message: string): Refused => new Refused(json({ error: { code, message } }, 422));
@@ -78,17 +77,17 @@ function optionalBool(o: Fields, key: string): boolean {
   return raw;
 }
 
-export const parseBegin = (body: unknown): BeginBody => ({ fresh: optionalBool(fields(body), 'fresh') });
+export const parseBegin = (body: unknown): BeginBody => ({ fresh: optionalBool(asRecord(body), 'fresh') });
 
-export const parseVersion = (body: unknown): VersionBody => ({ version: requiredInt(fields(body), 'version', body) });
+export const parseVersion = (body: unknown): VersionBody => ({ version: requiredInt(asRecord(body), 'version', body) });
 
 export function parseDraft(body: unknown): DraftBody {
   const { version } = parseVersion(body);
-  return { version, draft: optionalString(fields(body), 'draft') ?? '' };
+  return { version, draft: optionalString(asRecord(body), 'draft') ?? '' };
 }
 
 export function parseSubmit(body: unknown): SubmitBody {
-  const o = fields(body);
+  const o = asRecord(body);
   const questionId = requiredInt(o, 'question_id', body);
   const version = optionalInt(o, 'version');
   const verdict = o['verdict'] ?? null;
@@ -97,14 +96,14 @@ export function parseSubmit(body: unknown): SubmitBody {
 }
 
 export function parseSnooze(body: unknown): SnoozeBody {
-  const o = fields(body);
+  const o = asRecord(body);
   const custom = o['custom'] ?? null;
   if (custom !== null && typeof custom !== 'string' && typeof custom !== 'number') throw invalid(stringType(['body', 'custom'], custom));
   return { preset: (optionalString(o, 'preset') ?? '').trim().toLowerCase(), custom, unit: optionalString(o, 'unit') };
 }
 
 export function parseAuthor(body: unknown): AuthorBody {
-  const o = fields(body);
+  const o = asRecord(body);
   const errors = ['prompt', 'answer'].flatMap((key) => {
     const raw = o[key];
     if (raw === undefined || raw === null) return [missing(['body', key], body)];

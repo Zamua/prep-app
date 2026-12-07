@@ -7,6 +7,7 @@ import { flatten } from '../jobs/view.js';
 import { json, type ApiResult } from '../http.js';
 import type { UserRepos } from '../ports.js';
 import { notFoundResult, pollUrl, sessionPayload, studyError, verdictOutcome, type StudyDeps } from './api.js';
+import { asRecord } from '../../domain/records.js';
 
 /** `grade-<deck>-q<qid>-<hex>` -> [deckName, questionId], walking from the
  * right since deck names may contain hyphens. */
@@ -20,8 +21,6 @@ export function parseGradingWid(wid: string): [string, number] | null {
   if (!/^[+-]?\d+$/.test(digits)) return null;
   return [parts.slice(0, -2).join('-'), Number(digits)];
 }
-
-const asRecord = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
 /** Releases the session before answering: left in `grading` it would hand
  * every later read another pending screen for a verdict that never lands. */

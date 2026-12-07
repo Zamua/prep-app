@@ -2,6 +2,8 @@
 // with their rowids, the AUTOINCREMENT counters, and the key-value entries.
 // Both sides run the same build, so an image carries rows and never DDL.
 
+import { isRecord } from './records.js';
+
 export const CELL_IMAGE_FORMAT = 'prep.cell-image';
 export const CELL_IMAGE_VERSION = 1;
 
@@ -28,8 +30,6 @@ export class InvalidCellImage extends Error {}
 
 /** Names are interpolated into SQL, which cannot bind an identifier. */
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 function value(v: unknown, where: string): ImageValue {
   if (v === null || typeof v === 'string') return v;

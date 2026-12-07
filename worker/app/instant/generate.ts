@@ -10,6 +10,7 @@ import { buildPrompt, displayNameFor, extractCards, sanitizeTopic } from '../../
 import { RowCapReached } from '../../domain/limits.js';
 import { isoUtc } from '../../domain/time.js';
 import { AgentBusy, AgentTimeout, type AgentPort, type Clock, type Directory, type Limiter, type Random, type UserCells } from '../ports.js';
+import { asRecord } from '../../domain/records.js';
 
 export const ANON_DISPLAY_NAME = 'Guest';
 
@@ -69,7 +70,7 @@ function rateLimited(scope: 'minute' | 'day', retryAfterS: number | null): Insta
 }
 
 export async function generateInstantDeck(deps: InstantDeps, req: InstantRequest): Promise<InstantOutcome> {
-  const raw = typeof req.body === 'object' && req.body !== null && !Array.isArray(req.body) ? (req.body as Record<string, unknown>)['topic'] : null;
+  const raw = asRecord(req.body)['topic'];
   const topic = sanitizeTopic(raw);
   if (topic === null) return refusal(422, 'invalid_topic');
   if (deps.agent === null) return refusal(503, 'not_configured');

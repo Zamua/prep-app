@@ -9,14 +9,15 @@
 // `key in progress` to tell "not yet" from "zero", so a field that is always
 // written stays written and one that is dropped when empty stays dropped.
 
+import { isRecord } from '../records.js';
+
 export type JsonRecord = Record<string, unknown>;
 
-const isDict = (v: unknown): v is JsonRecord => typeof v === 'object' && v !== null && !Array.isArray(v);
 const asString = (v: unknown): string => (typeof v === 'string' ? v : '');
 const asInt = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : 0);
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 const asInts = (v: unknown): number[] => (Array.isArray(v) ? v.map(asInt).filter((n) => n !== 0) : []);
-const dicts = (v: unknown): JsonRecord[] => (Array.isArray(v) ? v.filter(isDict) : []);
+const dicts = (v: unknown): JsonRecord[] => (Array.isArray(v) ? v.filter(isRecord) : []);
 
 /** Truncation with a real ellipsis, not three dots. */
 export function truncate(s: string, n: number): string {
@@ -77,7 +78,7 @@ export function coercePlanItems(value: unknown): PlanItem[] {
   if (!Array.isArray(value)) throw new BadOutput('plan is not an array');
   if (value.length === 0) throw new BadOutput('plan is empty');
   return value.map((raw) => {
-    if (!isDict(raw)) throw new BadOutput('plan entry is not an object');
+    if (!isRecord(raw)) throw new BadOutput('plan entry is not an object');
     return withOptional<PlanItem>({ title: asString(raw['title']).trim(), brief: asString(raw['brief']).trim() }, {
       type: asString(raw['type']).trim(),
       topic: asString(raw['topic']),
@@ -106,7 +107,7 @@ export function cardFields(raw: JsonRecord): GeneratedCard {
 /** Throws `BadOutput` without the three fields a generated card cannot do
  * without, which is where the Go expansion gave up too. */
 export function coerceCard(value: unknown): GeneratedCard {
-  if (!isDict(value)) throw new BadOutput('card is not an object');
+  if (!isRecord(value)) throw new BadOutput('card is not an object');
   const card = cardFields(value);
   const answered = Array.isArray(card.answer) ? card.answer.length > 0 : card.answer !== '';
   if (!card.type || !card.prompt || !answered) throw new BadOutput('missing required fields (type/prompt/answer)');
@@ -142,7 +143,7 @@ export interface TriviaCounts {
 
 export function coerceTriviaPairs(value: unknown): TriviaPair[] {
   if (!Array.isArray(value)) throw new BadOutput('trivia batch is not an array');
-  return value.filter(isDict).map((raw) => withOptional<TriviaPair>({ q: asString(raw['q']), a: asString(raw['a']) }, { e: asString(raw['e']) }));
+  return value.filter(isRecord).map((raw) => withOptional<TriviaPair>({ q: asString(raw['q']), a: asString(raw['a']) }, { e: asString(raw['e']) }));
 }
 
 /** Before the call returns: the batch it was asked for, beside the counters
@@ -168,7 +169,7 @@ export const MODEL_ANSWER_SUMMARY_CHARS = 400;
 /** Anything but a literal `right` grades wrong, and a missing summary falls
  * back to the model answer: the Go parser's two forgiving rules. */
 export function coerceVerdict(value: unknown, modelAnswer: string): Verdict {
-  if (!isDict(value)) throw new BadOutput('verdict is not an object');
+  if (!isRecord(value)) throw new BadOutput('verdict is not an object');
   const summary = asString(value['model_answer_summary']);
   return {
     result: asString(value['result']) === 'right' ? 'right' : 'wrong',
@@ -253,7 +254,7 @@ export const emptyTransformResult = (): TransformResult => ({
 });
 
 export function coerceTransformPlan(value: unknown, scope: string): TransformPlan {
-  if (!isDict(value)) throw new BadOutput('transform plan is not an object');
+  if (!isRecord(value)) throw new BadOutput('transform plan is not an object');
   const modifications: CardModification[] = [];
   for (const raw of dicts(value['modifications'])) {
     const qid = asInt(raw['question_id']);

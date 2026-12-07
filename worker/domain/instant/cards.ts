@@ -1,6 +1,8 @@
 // Topic hygiene, the prompt, and the parse of model output into wire
 // cards. Lengths are code points.
 
+import { isRecord } from '../records.js';
+
 export const TOPIC_MAX_CHARS = 500;
 export const DISPLAY_NAME_MAX_CHARS = 60;
 
@@ -131,13 +133,11 @@ export function parseQaPairs(stdout: string): unknown[] {
   return parsed;
 }
 
-const isDict = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-
 /** Empty JSON values are falsey, containers included. */
 function truthy(v: unknown): boolean {
   if (v === null || v === undefined || v === false || v === 0 || v === '') return false;
   if (Array.isArray(v)) return v.length > 0;
-  if (isDict(v)) return Object.keys(v).length > 0;
+  if (isRecord(v)) return Object.keys(v).length > 0;
   return true;
 }
 
@@ -150,7 +150,7 @@ export function extractCards(text: string, validateRegex: RegexValidator): Insta
   const cards: InstantCard[] = [];
   for (const raw of items) {
     if (cards.length === MAX_CARDS) break;
-    if (!isDict(raw)) continue;
+    if (!isRecord(raw)) continue;
     const q = typeof raw['q'] === 'string' ? raw['q'].trim() : '';
     const a = typeof raw['a'] === 'string' ? raw['a'].trim() : '';
     if (!q || !a) continue;

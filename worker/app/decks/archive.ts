@@ -10,6 +10,7 @@ import { CSV_COLUMNS, questionToRow, questionsForExport, type DeckIoRepos } from
 import { asQuestionType, type NewQuestion, type ReviewResult } from '../entities.js';
 import { NotAZip, type CardRepo, type ReviewRepo, type UserRepos, type ZipCodec, type ZipEntry } from '../ports.js';
 import { rowCapMessage } from './importLimits.js';
+import { isRecord } from '../../domain/records.js';
 
 export const FORMAT_VERSION = 2;
 
@@ -199,10 +200,10 @@ export function prepdeckToDeck(
   } catch (e) {
     return fail(deckName, `meta.json is not valid JSON: ${e instanceof Error ? e.message : String(e)}`);
   }
-  if (typeof parsedMeta !== 'object' || parsedMeta === null || Array.isArray(parsedMeta)) {
+  if (!isRecord(parsedMeta)) {
     return fail(deckName, 'meta.json must contain an object');
   }
-  const meta = parsedMeta as Record<string, unknown>;
+  const meta = parsedMeta;
 
   const version = Math.trunc(Number(meta['format_version'] || 0)) || 0;
   if (version > FORMAT_VERSION) {

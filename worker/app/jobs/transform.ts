@@ -22,6 +22,7 @@ import { llmStep, type StepOutput, type WriteStepContext } from './registry.js';
 import { parseJsonObject, toNewQuestion } from './plan.js';
 import { SCOPES, transformCard, transformDeck, type TransformCard, type TransformDeck, type TransformScope } from '../../domain/jobs/snapshot.js';
 import { DEFAULT_TRIVIA_INTERVAL_MINUTES } from '../../domain/notify/wake.js';
+import { asRecord } from '../../domain/records.js';
 
 export { SCOPES, type TransformCard, type TransformDeck, type TransformScope };
 
@@ -31,8 +32,6 @@ export const REORGANIZE_ADDITIONS_CAP = 25;
 const asString = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 export class BadTransformInput extends Error {}
-
-const asRecord = (raw: unknown): Record<string, unknown> => (typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {});
 
 const asCard = (raw: unknown): TransformCard => transformCard(asRecord(raw));
 
