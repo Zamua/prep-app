@@ -17,7 +17,7 @@
                  the topic shows in full — no extra popover needed. #}
               {% if q.topic %}<span class="tag tag-topic" title="{{ q.topic }}">{{ q.topic }}</span>{% endif %}
               {# Always rendered, CSS hides on non-suspended cards.
-                 Lets the JS suspend/unsuspend toggle update the chip
+                 Lets the suspend/unsuspend toggle update the chip
                  inline by just flipping the qcard's .is-suspended. #}
               <span class="tag tag-suspended">suspended</span>
             </span>
@@ -95,19 +95,13 @@
                 </button>
               {% endif %}
               {# Both forms always rendered; CSS shows one based on the
-                 qcard's .is-suspended class. JS below toggles the class
-                 after a successful fetch POST so the user gets an
-                 inline state change without a full-page reload. #}
-              {# Both forms always rendered; CSS shows one based on the
-                 qcard's .is-suspended class. htmx toggles the class
-                 only on a successful request — this lets us update
-                 inline without rendering a fragment, since the only
-                 visual change is the class flip (CSS handles the rest). #}
+                 qcard's .is-suspended class, which data-suspends flips, so
+                 htmx has no fragment to swap. #}
               <form action="{{ root }}/question/{{ q.id }}/suspend" method="post"
                     class="qcard-action-form qcard-action-form--suspend"
                     hx-post="{{ root }}/question/{{ q.id }}/suspend"
                     hx-swap="none"
-                    data-after-success="mark-suspended">
+                    data-suspends="true">
                 <button class="qcard-action" type="submit" aria-label="Suspend this card">
                   {{ icon('pause', class_='icon icon-inline') }}
                   <span class="qcard-action-label">suspend</span>
@@ -117,7 +111,7 @@
                     class="qcard-action-form qcard-action-form--unsuspend"
                     hx-post="{{ root }}/question/{{ q.id }}/unsuspend"
                     hx-swap="none"
-                    data-after-success="unmark-suspended">
+                    data-suspends="false">
                 <button class="qcard-action" type="submit" aria-label="Unsuspend this card">
                   {{ icon('play', class_='icon icon-inline') }}
                   <span class="qcard-action-label">unsuspend</span>

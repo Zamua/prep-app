@@ -93,12 +93,15 @@ async function pageThroughDeck(page, deck) {
 async function suspendNewest(page, deck) {
   await page.goto(`/deck/${deck}`);
   const card = page.locator(".qcards .qcard").first();
+  const sent = [];
+  page.on("request", (r) => r.url().endsWith("/suspend") && sent.push(r));
   const posted = page.waitForResponse((r) => r.url().endsWith("/suspend"));
   await card.getByRole("button", {name: "Suspend this card"}).click();
   await posted;
   await expect(card).toHaveClass(/is-suspended/);
   await page.reload();
   await expect(card).toHaveClass(/is-suspended/);
+  expect(sent.length, "one POST per suspend").toBe(1);
 }
 
 async function apkgRoundTrip(page, deck, path) {
