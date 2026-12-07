@@ -138,7 +138,7 @@
           method="post" class="deck-topic-form"
           hx-post="{{ root }}/deck/{{ deck_name }}/topic"
           hx-swap="none"
-          hx-on::after-request="if(event.detail.successful) this.closest('details').removeAttribute('open')">
+          data-after-success="close-details">
       <label class="form-label">Topic prompt — used to generate fresh batches of cards</label>
       <textarea name="context_prompt" rows="6" maxlength="4000"
                 placeholder="e.g. distributed-systems consensus, focusing on quorum + leader election + linearizability"
@@ -314,7 +314,7 @@
                     class="qcard-action-form qcard-action-form--suspend"
                     hx-post="{{ root }}/question/{{ q.id }}/suspend"
                     hx-swap="none"
-                    hx-on::after-request="if(event.detail.successful) this.closest('.qcard').classList.add('is-suspended')">
+                    data-after-success="mark-suspended">
                 <button class="qcard-action" type="submit" aria-label="Suspend this card">
                   {{ icon('pause', class_='icon icon-inline') }}
                   <span class="qcard-action-label">suspend</span>
@@ -324,7 +324,7 @@
                     class="qcard-action-form qcard-action-form--unsuspend"
                     hx-post="{{ root }}/question/{{ q.id }}/unsuspend"
                     hx-swap="none"
-                    hx-on::after-request="if(event.detail.successful) this.closest('.qcard').classList.remove('is-suspended')">
+                    data-after-success="unmark-suspended">
                 <button class="qcard-action" type="submit" aria-label="Unsuspend this card">
                   {{ icon('play', class_='icon icon-inline') }}
                   <span class="qcard-action-label">unsuspend</span>
@@ -438,23 +438,12 @@
      as trivia-card.js (htmx introduces an async boundary that breaks
      focus).
    - qcard-suspend: optimistic CSS class toggle + POST + fallback to
-     native form submit on error. Could be `hx-post` + `hx-on::*`, but
+     native form submit on error. Could be `hx-post` + `data-after-success`, but
      the error-fallback path is awkward in htmx and the optimistic
      toggle is one line. Not worth the ceremony.
    - delete-deck-dialog: typed-name match for destructive confirmation
      is client-only validation, no server involved.
-
-   With the importmap now in <head> (htmx-1), these all resolve their
-   `@/` imports correctly and work as intended. #}
-<script type="module">
-  import {init as initCardPreview}    from "@/modules/card-preview.js";
-  import {init as initImproveDialog}  from "@/modules/improve-dialog.js";
-  import {init as initQcardSuspend}   from "@/modules/qcard-suspend.js";
-  import {init as initDeleteDeckDlg}  from "@/modules/delete-deck-dialog.js";
-
-  initCardPreview();
-  initImproveDialog({rootPath: "{{ root }}"});
-  initQcardSuspend();
-  initDeleteDeckDlg({expectedName: {{ deck_display | tojson }}});
-</script>
+ #}
+<div hidden data-deck-page data-root="{{ root }}" data-deck-name="{{ deck_display }}"></div>
+<script type="module" src="{{ root }}/static/js/v{{ build_token|default(0) }}/pages/deck.js"></script>
 {% endblock %}

@@ -1,4 +1,4 @@
-// Bootstrap. Loaded once from base.html as <script type="module">.
+// Bootstrap. Loaded once from base.html as a module script.
 // Initializes the always-on behaviors (details toggle, dialogs,
 // submit-pending) and lazy-imports per-feature modules when their
 // data-* hooks are present on the page.
@@ -8,15 +8,16 @@
 // attachDeclarative() so adding the attribute to a template wires
 // the behavior — no per-page boilerplate.
 
-import {init as initDetailsToggle} from "@/modules/details-toggle.js";
-import {attachDeclarative as attachDialogs} from "@/modules/dialog.js";
-import {attachDeclarative as attachSubmitPending} from "@/modules/submit-pending.js";
-import {attachDeclarative as attachSheets} from "@/modules/sheet.js";
-import {init as initPwaInstall} from "@/modules/pwa-install.js";
-import {init as initRowOverflow} from "@/modules/row-overflow.js";
-import {attachDeclarative as attachByokToggles} from "@/modules/byok-key-toggle.js";
-import {attachDeclarative as attachCopyButtons} from "@/modules/copy-button.js";
-import {init as initBadgePoll} from "@/modules/badge-poll.js";
+import {init as initDetailsToggle} from "./modules/details-toggle.js";
+import {attachDeclarative as attachDialogs} from "./modules/dialog.js";
+import {attachDeclarative as attachSubmitPending} from "./modules/submit-pending.js";
+import {attachDeclarative as attachSheets} from "./modules/sheet.js";
+import {init as initPwaInstall} from "./modules/pwa-install.js";
+import {init as initRowOverflow} from "./modules/row-overflow.js";
+import {attachDeclarative as attachByokToggles} from "./modules/byok-key-toggle.js";
+import {attachDeclarative as attachCopyButtons} from "./modules/copy-button.js";
+import {init as initBadgePoll} from "./modules/badge-poll.js";
+import {attachDeclarative as attachHtmxAfter} from "./modules/htmx-after.js";
 
 initDetailsToggle();
 attachDialogs();
@@ -27,6 +28,7 @@ initRowOverflow();
 attachByokToggles();
 attachCopyButtons();
 initBadgePoll();
+attachHtmxAfter();
 
 // ---- Service worker (always-on) --------------------------------------
 // Registered app-wide so an installed PWA has a SW even if the user
@@ -59,7 +61,7 @@ if ("serviceWorker" in navigator) {
 // it below), so the probe costs a read, not a download.
 const landingDecks = document.querySelector("[data-landing-decks]");
 if (landingDecks && !document.documentElement.hasAttribute("data-local-decks")) {
-  import("@/offline/store.js")
+  import("./offline/store.js")
     .then((store) => store.metaGet("owner"))
     .then((owner) => {
       if (!owner || !owner.user_id) return null;
@@ -67,7 +69,7 @@ if (landingDecks && !document.documentElement.hasAttribute("data-local-decks")) 
       // the splash on screen while it loads. The landing's head script
       // knows the file list; inject it so the levels fetch as one.
       if (window.__prepPreloadLocalDecks) window.__prepPreloadLocalDecks();
-      return import("@/dashboard/local-host.js");
+      return import("./dashboard/local-host.js");
     })
     .then((host) => host && host.mount())
     // The splash is the safe answer when storage cannot be read.
@@ -78,20 +80,21 @@ if (landingDecks && !document.documentElement.hasAttribute("data-local-decks")) 
 // Forgetting the device and deleting the account both leave this
 // browser with no account to reach, so it must not keep a copy of the
 // cards it can still render. The snapshot is client-side, so the wipe
-// happens here, before the POST -- which is also the last moment the
-// flush inside it can still reach the server. A cancelled confirm has
-// already prevented the event, and the resubmit skips this listener's
-// own guard.
+// happens here, after the form's data-confirm prompt and before the
+// POST -- which is also the last moment the flush inside it can still
+// reach the server. The resubmit is a form.submit(), which fires no
+// event, so the prompt shows once.
 const forgetForm = document.querySelector("[data-forget-device]");
 if (forgetForm) {
   let deciding = false;
   forgetForm.addEventListener("submit", (e) => {
     if (deciding || e.defaultPrevented) return;
     e.preventDefault();
+    if (!window.confirm(forgetForm.dataset.confirm)) return;
     deciding = true;
     const button = forgetForm.querySelector("button");
     if (button) button.classList.add("is-loading");
-    import("@/offline/wipe.js")
+    import("./offline/wipe.js")
       .then((wipe) => wipe.wipeWithConsent())
       // A wipe that could not run AT ALL must not leave the button
       // dead: drop the cookie anyway. A snapshot the wipe could not
@@ -132,7 +135,7 @@ document.addEventListener("click", (e) => {
   if (signOutDeciding) return;
   signOutDeciding = true;
   const href = link.href;
-  import("@/offline/wipe.js")
+  import("./offline/wipe.js")
     .then(async (wipe) => ((await wipe.deviceHoldsCards()) ? wipe.confirmSignOut() : true))
     // Nothing this module could say is worth blocking a sign-out for.
     .catch((err) => {
@@ -150,7 +153,7 @@ document.addEventListener("click", (e) => {
 // only the instant landing loads the module.
 const instantStartHook = document.querySelector("[data-instant-start]");
 if (instantStartHook) {
-  import("@/modules/instant-start.js")
+  import("./modules/instant-start.js")
     .then((m) => m.init(instantStartHook))
     .catch((e) => console.warn("instant start module unavailable:", e));
 }
@@ -164,7 +167,7 @@ if (instantStartHook) {
 // live one, so a refresh there would re-seed a device the user just
 // asked to clear (templates/sign_out_interstitial.html).
 if (!window.__prepSuppressOfflineSync) {
-  import("@/offline/sync.js")
+  import("./offline/sync.js")
     .then((m) => m.init())
     .catch((e) => console.warn("offline sync unavailable:", e));
 }

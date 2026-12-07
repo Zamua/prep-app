@@ -106,9 +106,6 @@
 
 {# Hook the buttons. Module is lazy-loaded only on this page since the
    import isn't useful anywhere else. #}
-<script type="module">
-  import { attachDeclarative } from "@/modules/deck-export.js";
-  attachDeclarative();
-</script>
+<script type="module" src="{{ root }}/static/js/v{{ build_token|default(0) }}/pages/deck-export.js"></script>
 
 {% endblock %}

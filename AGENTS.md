@@ -189,7 +189,7 @@ Consequences, all accepted:
   cannot identify, on a device that still holds a snapshot, gets the
   dashboard from `dashboard/local-host.js` instead of the splash.
   IndexedDB answers too late, so `store.js` mirrors "a snapshot is here"
-  into `localStorage` (`prep:offline_snapshot`); a classic inline script
+  into `localStorage` (`prep:offline_snapshot`); a classic script
   in the landing `<head>` reads it and stamps `data-local-decks` on the
   root, and `landing.css` picks the region. A first-time visitor runs
   one `getItem` and gets the normal page.
@@ -253,17 +253,27 @@ overrides`.
 
 ### JS
 
-Native ES modules plus an importmap, no bundler. `templates/base.html`
-declares an importmap aliasing `@/` to a build-versioned
-`/static/js/v<token>/` and loads one bootstrap module, `app.js`.
+Native ES modules, no bundler. `templates/base.html` loads one bootstrap
+module, `app.js`, from the build-versioned `/static/js/v<token>/`, and
+modules import each other relatively, so the whole graph stays in that
+build's URL space.
+
+**No inline script, anywhere.** The content policy refuses inline
+`<script>` (an importmap included), `on*=` attributes and eval (so no
+`hx-on` either). Page code lives in `static/js/pages/`; server data
+reaches it through `data-*` attributes or a
+`<script type="application/json">` island.
+`worker/tests/inlineScript.test.ts` enforces this.
 
 **Convention**: app-wide behaviors register in `app.js`. Behaviors
 driven by `data-*` attributes go through their module's
 `attachDeclarative()`, so adding the attribute to a template wires the
-behavior with no per-page boilerplate. Per-page inline
-`<script type="module">` blocks are still allowed for logic that does
-not generalize; extract only when the same pattern appears in three or
-more templates.
+behavior with no per-page boilerplate. A page-specific script in
+`static/js/pages/` is for logic that does not generalize.
+
+Hooks added for the content policy: `data-after-success` on an htmx form
+(`close-details`, `mark-suspended`, `unmark-suspended`) and
+`data-confirm` on the forget-device form.
 
 Document a new `data-*` hook here when you add one.
 
@@ -274,7 +284,7 @@ Nothing is parsed at request time.
 
 ```
 worker/templates/
-├── base.html      masthead + footer + importmap + bootstrap
+├── base.html      masthead + footer + bootstrap
 ├── partials/      included verbatim: {% include "partials/name.html" %}
 ├── macros/        parameterized components: {% import ... as ns with context %}
 ├── trivia/ notify/  per-surface subfolders
@@ -540,13 +550,19 @@ throws).
 
 **Security headers.** `runtime/securityHeaders.ts`, applied in `worker.ts`'s
 `handle` to every response except the `/metrics` scrape: HSTS (1 year,
-includeSubDomains), `nosniff`, `strict-origin-when-cross-origin`, and
-framing refused (`X-Frame-Options: DENY` plus an enforced
-`frame-ancestors 'none'`). The full content policy is
-`Content-Security-Policy-Report-Only` because templates still use inline
-scripts and handlers; it admits the Clerk frontend API host (from the
-publishable key) and Turnstile. Enforcing it means moving those to files or
-nonces first. A header a route sets itself wins.
+includeSubDomains), `nosniff`, `strict-origin-when-cross-origin`,
+`X-Frame-Options: DENY` and an enforced `Content-Security-Policy`
+(`frame-ancestors 'none'` included). Scripts come from this origin, the
+Clerk frontend API host (from the publishable key) and Turnstile, and from
+nowhere inline. `img-src` allows any `https:` because card markdown links
+images; `form-action` adds Clerk's hosted pages because a form posted on an
+expired session redirects there. A header a route sets itself wins.
+
+`POST /csp-report` (`runtime/cspReport.ts`, `domain/cspReport.ts`) takes
+both report formats, caps the body, prints one `csp-violation` JSON line
+and answers 204 before composition. The line keeps the directive, the
+blocked keyword or origin, the page's first path segment and our own script
+path, never a full URL.
 
 **Activity events.** With an Analytics Engine dataset bound as `ACTIVITY`
 and the secret `ACTIVITY_SALT` set, the user cell writes one data point
@@ -618,12 +634,10 @@ seeded randomness, the `/_test/*` routes and the probe job graphs. The
 composition root refuses it on prod. Never set it on a deploy that
 serves real users.
 
-**Importmap MUST appear in `<head>`, before any module script.** The
-spec requires the importmap to be parsed before the first
-`<script type="module">` that uses a bare specifier from it. An
-importmap at the bottom of `<body>` silently kills every `import "@/..."`
-in an inline module higher in the page, taking the behaviors wired there
-with it. This has caused an outage. Keep it in `<head>`.
+**The policy is enforced on every response.** A blocked script fails
+silently apart from a console line and a `csp-violation` log line, so a
+new third-party origin, inline script or eval-using library has to be
+checked against `runtime/securityHeaders.ts` in a real browser.
 
 **Polling is htmx, not a JS state machine.** The progress partials
 (`transform_progress`, `plan_progress`, `trivia_generating_progress`)

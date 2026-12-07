@@ -10,7 +10,7 @@
 //   data-prompt="…"            — the card's rendered prompt (preview)
 //
 // Usage:
-//   import {init} from "@/modules/improve-dialog.js";
+//   import {init} from "./improve-dialog.js";
 //   init({rootPath: "/prep"});  // rootPath comes from the template
 
 function escapeHtml(s) {

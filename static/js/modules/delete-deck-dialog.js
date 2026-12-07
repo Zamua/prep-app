@@ -4,7 +4,7 @@
 // close is wired by the shared dialog module (data-dialog).
 //
 // Usage:
-//   import {init} from "@/modules/delete-deck-dialog.js";
+//   import {init} from "./delete-deck-dialog.js";
 //   init({expectedName: "go-systems"});
 
 export function init({expectedName} = {}) {

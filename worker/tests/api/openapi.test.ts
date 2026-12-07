@@ -1,6 +1,6 @@
 // The unauthenticated JSON surface and the two doc shells, whose vendored
 // viewer tags are stripped in test mode.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { OPENAPI_DOCUMENT, redocShell, servePublic, swaggerShell } from '../../runtime/routes/openapi.js';
@@ -122,7 +122,8 @@ describe('GET /openapi.json', () => {
 
 describe('the doc shells', () => {
   it('links each shell to the current document', () => {
-    expect(swaggerShell(true)).toContain("url: '/openapi.json'");
+    expect(swaggerShell(false)).toContain('src="/static/js/pages/swagger-init.js"');
+    expect(readFileSync(`${fileURLToPath(new URL('../../..', import.meta.url).href)}static/js/pages/swagger-init.js`, 'utf8')).toContain('url: "/openapi.json"');
     expect(redocShell(true)).toContain('spec-url="/openapi.json"');
   });
 

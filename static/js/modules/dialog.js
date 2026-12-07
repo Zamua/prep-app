@@ -12,7 +12,7 @@
 //   the dialog.
 //
 // Usage (programmatic):
-//   import {openDialog, closeDialog} from "@/modules/dialog.js";
+//   import {openDialog, closeDialog} from "./dialog.js";
 //   openDialog(el);  closeDialog(el);
 
 export function openDialog(el) {

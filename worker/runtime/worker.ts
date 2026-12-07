@@ -27,6 +27,7 @@ import { resolveIdentity, type CookieVerdict, type Resolution } from '../app/aut
 import { hexFrom, mergeAnonymous } from '../app/auth/mergeSaga.js';
 import type { Identity } from '../app/ports.js';
 import { landingContext } from '../app/landing.js';
+import { NO_AUTH_URLS, type AuthUrls } from '../app/pageContext.js';
 import { COOKIE_NAME } from '../domain/anonCookie.js';
 import { parseCookieHeader } from '../domain/cookies.js';
 import { bearerValue, isPatSurface, parseToken, TOKEN_PREFIX, BAD_TOKEN } from '../domain/pat.js';
@@ -36,6 +37,7 @@ import { serveInstant } from './routes/instant.js';
 import { noteResponse } from './abuseLog.js';
 import { observe, serveMetrics } from './routes/metrics.js';
 import { withSecurityHeaders } from './securityHeaders.js';
+import { CSP_REPORT_PATH, serveCspReport } from './cspReport.js';
 import { servePublic } from './routes/openapi.js';
 import { serveMigrate } from './routes/migrate.js';
 import { serveMigrateDump } from './routes/migrateDump.js';
@@ -85,17 +87,18 @@ export default {
 };
 
 async function handle(request: Request, url: URL, env: Env): Promise<Response> {
-  let clerkHost: string | null = null;
+  let urls: AuthUrls = NO_AUTH_URLS;
   const res = await answer(request, url, env, (c) => {
-    clerkHost = c.authUrls.clerkFrontendApiHost;
+    urls = c.authUrls;
   });
-  return withSecurityHeaders(res, clerkHost);
+  return withSecurityHeaders(res, urls);
 }
 
 async function answer(request: Request, url: URL, env: Env, composed: (c: Composition) => void): Promise<Response> {
   // Liveness is independent of storage and configuration: a wedged process
   // should restart, a storage blip should not restart every node.
   if (url.pathname === '/healthz') return new Response('ok');
+  if (url.pathname === CSP_REPORT_PATH) return serveCspReport(request);
   let c: Composition;
   try {
     c = compose(env);

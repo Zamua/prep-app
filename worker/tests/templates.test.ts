@@ -112,7 +112,7 @@ describe("the renderer", () => {
   it("merges root into the context and prefixes every app URL with it", () => {
     const html = makeRenderer("/prep").render("privacy.html", baseContext({ user: null }));
     expect(html).toContain('href="/prep/static/css/vce11d0000000/index.css"');
-    expect(html).toContain('"@/": "/prep/static/js/vce11d0000000/"');
+    expect(html).toContain('src="/prep/static/js/vce11d0000000/app.js"');
     expect(makeRenderer().render("privacy.html", baseContext({ user: null }))).toContain('href="/static/css/vce11d0000000/index.css"');
   });
 
@@ -124,7 +124,7 @@ describe("the renderer", () => {
       clerk_frontend_api_host: "clerk.example.test",
     });
     expect(html).toContain('href="/prep/static/css/vabc1234/index.css"');
-    expect(html).toContain('"@/": "/prep/static/js/vabc1234/"');
+    expect(html).toContain('src="/prep/static/js/vabc1234/offline/offline-app.js"');
     expect(html).not.toContain("seed@example.com");
     expect(html).not.toContain("clerk");
     expect(html).not.toMatch(/https?:\/\//);
@@ -145,11 +145,11 @@ describe("the renderer", () => {
     expect(html).toContain("World Capitals · plan");
   });
 
-  it("escapes a deck name that tries to close the script", () => {
+  it("escapes a redirect URL that tries to break out of its attribute", () => {
     const xss = "</script><script>alert(1)</script>";
     const html = renderer.render("sign_out_interstitial.html", { ...baseContext({ user: null }), redirect_url: xss });
     expect(html).not.toContain("<script>alert(1)</script>");
-    expect(html).toContain('const home = "\\u003c/script\\u003e\\u003cscript\\u003ealert(1)\\u003c/script\\u003e";');
+    expect(html).toContain('data-home="&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;"');
   });
 
   it("renders icons inline with their class", () => {
