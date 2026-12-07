@@ -1,0 +1,18 @@
+{"question_id":1,"deck_id":1,"type":"mcq","prompt":"Capital of Peru?","choices":["Lima","Cusco"],"skeleton":null,"language":null,"topic":"geo"}
+{"question_id":1,"deck_id":1,"type":"mcq","prompt":"Capital of Peru?","choices":["Lima","Cusco"],"skeleton":null,"language":null,"topic":"geo","answer":"Lima","rubric":null}
+{"question_id":2,"deck_id":1,"type":"multi","prompt":"Pick the primes","choices":["2","3","4"],"skeleton":null,"language":null}
+{"question_id":2,"deck_id":1,"type":"multi","prompt":"Pick the primes","choices":["2","3","4"],"skeleton":null,"language":null,"answer":"[\"2\",\"3\"]","rubric":null}
+{"question_id":3,"deck_id":1,"type":"multi","prompt":"Hand-written multi","choices":["a","b"],"skeleton":null,"language":null}
+{"question_id":3,"deck_id":1,"type":"multi","prompt":"Hand-written multi","choices":["a","b"],"skeleton":null,"language":null,"answer":"a, b","rubric":null}
+{"question_id":4,"deck_id":1,"type":"code","prompt":"Reverse a list","choices":null,"skeleton":"def rev(xs):\n    ","language":"python"}
+{"question_id":4,"deck_id":1,"type":"code","prompt":"Reverse a list","choices":null,"skeleton":"def rev(xs):\n    ","language":"python","answer":"xs[::-1]","rubric":"- slices\n- copies"}
+{"question_id":5,"deck_id":1,"type":"short","prompt":"Odd short, \"quoted\", ünïcode","choices":["yes","no"],"skeleton":null,"language":null}
+{"question_id":5,"deck_id":1,"type":"short","prompt":"Odd short, \"quoted\", ünïcode","choices":["yes","no"],"skeleton":null,"language":null,"answer":"yes","rubric":"r"}
+{"question_id":6,"deck_id":1,"type":"short","prompt":"Legacy skeleton","choices":null,"skeleton":"old","language":"go"}
+{"question_id":6,"deck_id":1,"type":"short","prompt":"Legacy skeleton","choices":null,"skeleton":"old","language":"go","answer":"x","rubric":null}
+{"question_id":7,"deck_id":1,"type":"essay","prompt":"A type no list names","choices":null,"skeleton":null,"language":null}
+{"question_id":7,"deck_id":1,"type":"essay","prompt":"A type no list names","choices":null,"skeleton":null,"language":null,"answer":"free","rubric":null}
+{"question_id":8,"deck_id":1,"type":"mcq","prompt":"Unreadable choices","choices":null,"skeleton":null,"language":null}
+{"question_id":8,"deck_id":1,"type":"mcq","prompt":"Unreadable choices","choices":null,"skeleton":null,"language":null,"answer":"a","rubric":null}
+{"question_id":9,"deck_id":1,"type":"short","prompt":"Bare and suspended","choices":null,"skeleton":null,"language":null}
+{"question_id":9,"deck_id":1,"type":"short","prompt":"Bare and suspended","choices":null,"skeleton":null,"language":null,"answer":"z","rubric":null}

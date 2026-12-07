@@ -1,0 +1,8 @@
+{"question_id":1,"type":"mcq","topic":"geo","prompt":"Capital of Peru?","choices":["Lima","Cusco"],"answer":"Lima"}
+{"question_id":2,"type":"multi","prompt":"Pick the primes","choices":["2","3","4"],"answer":"[\"2\",\"3\"]"}
+{"question_id":3,"type":"multi","prompt":"Hand-written multi","choices":["a","b"],"answer":"a, b"}
+{"question_id":4,"type":"code","prompt":"Reverse a list","answer":"xs[::-1]","rubric":"- slices\n- copies","skeleton":"def rev(xs):\n    ","language":"python"}
+{"question_id":5,"type":"short","prompt":"Odd short, \"quoted\", ünïcode","choices":["yes","no"],"answer":"yes","rubric":"r","explanation":"because\nsecond line","answer_regex":"y(es)?"}
+{"question_id":6,"type":"short","prompt":"Legacy skeleton","answer":"x","skeleton":"old","language":"go"}
+{"question_id":7,"type":"essay","prompt":"A type no list names","answer":"free"}
+{"question_id":8,"type":"mcq","prompt":"Unreadable choices","answer":"a"}

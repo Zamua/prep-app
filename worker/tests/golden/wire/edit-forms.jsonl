@@ -1,0 +1,9 @@
+{"type":"mcq","topic":"geo","prompt":"Capital of Peru?","choices":"Lima\nCusco","answer":"Lima","rubric":"","skeleton":"","language":"","answer_regex":""}
+{"type":"multi","topic":"","prompt":"Pick the primes","choices":"2\n3\n4","answer":"2\n3","rubric":"","skeleton":"","language":"","answer_regex":""}
+{"type":"multi","topic":"","prompt":"Hand-written multi","choices":"a\nb","answer":"a, b","rubric":"","skeleton":"","language":"","answer_regex":""}
+{"type":"code","topic":"","prompt":"Reverse a list","choices":"","answer":"xs[::-1]","rubric":"- slices\n- copies","skeleton":"def rev(xs):\n    ","language":"python","answer_regex":""}
+{"type":"short","topic":"","prompt":"Odd short, \"quoted\", ünïcode","choices":"yes\nno","answer":"yes","rubric":"r","skeleton":"","language":"","answer_regex":"y(es)?"}
+{"type":"short","topic":"","prompt":"Legacy skeleton","choices":"","answer":"x","rubric":"","skeleton":"old","language":"go","answer_regex":""}
+{"type":"essay","topic":"","prompt":"A type no list names","choices":"","answer":"free","rubric":"","skeleton":"","language":"","answer_regex":""}
+{"type":"mcq","topic":"","prompt":"Unreadable choices","choices":"","answer":"a","rubric":"","skeleton":"","language":"","answer_regex":""}
+{"type":"short","topic":"","prompt":"Bare and suspended","choices":"","answer":"z","rubric":"","skeleton":"","language":"","answer_regex":""}
