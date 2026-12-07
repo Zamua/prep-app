@@ -7,6 +7,7 @@
 // own budget, which is a different message to the user.
 import type { CompatConfig } from './openaiCompat.js';
 import { OpenAICompatAgent } from './openaiCompat.js';
+import { isRecord } from '../../../domain/records.js';
 
 export interface FreeTierEnv {
   PREP_FREE_INFERENCE_BASE_URL?: string;
@@ -65,7 +66,7 @@ export function freeTierConfig(env: FreeTierEnv, opts: FreeTierOpts = {}): FreeT
       warn('free tier disabled: PREP_FREE_INFERENCE_EXTRA_BODY is not valid JSON');
       return null;
     }
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    if (!isRecord(parsed)) {
       warn('free tier disabled: PREP_FREE_INFERENCE_EXTRA_BODY must be a JSON object');
       return null;
     }

@@ -1,7 +1,7 @@
 // The JSON routes a user cell serves (docs/PHASE-3.md D): the translation
 // layer between one request and one use case. Every handler here parses,
 // calls, and hands back a result shape; no API logic lives in this file.
-import { dispatch, INVALID_REQUEST, PARSE_ERROR } from '../../../app/api/mcp.js';
+import { dispatch, PARSE_ERROR } from '../../../app/api/mcp.js';
 import * as v1 from '../../../app/api/v1.js';
 import { workflowBadge } from '../../../app/badge/badge.js';
 import { deckMenus, overview } from '../../../app/dashboard/overview.js';
@@ -162,7 +162,6 @@ export const apiRoutes: readonly Route[] = [
       } catch {
         return PARSE_ERROR() as Handled;
       }
-      if (typeof body !== 'object' || body === null || Array.isArray(body)) return INVALID_REQUEST() as Handled;
       const result = await dispatch(v1Repos(req), body, { apkg: req.ports.apkg, subject: req.identity.subject, now: isoUtc(req.clock.now()) });
       // A JSON-RPC notification has no response body; the 204 must carry none.
       if ('json' in result && result.json === null && result.status === 204) {

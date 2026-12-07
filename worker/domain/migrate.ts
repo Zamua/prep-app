@@ -6,6 +6,8 @@
 // isolate. They belong to the endpoint rather than to the tool that calls
 // it: a hand-rolled request must not be able to OOM a cell either.
 
+import { isRecord } from './records.js';
+
 export const MAX_CHUNK_BYTES = 4 * 1024 * 1024;
 export const MAX_CHUNK_ROWS = 2000;
 
@@ -117,7 +119,7 @@ function badValue(row: Record<string, unknown>): string | null {
  * caller's, enforced against `Content-Length` before any of this runs.
  */
 export function parseChunk(body: unknown, knownTables: readonly string[]): MigrationChunk | ChunkRefusal {
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) return refuse(400, 'bad json');
+  if (!isRecord(body)) return refuse(400, 'bad json');
   const b = body as Record<string, unknown>;
   // The whole-snapshot shape. One chunk carries one table so the cell never
   // holds a second table's rows while inserting the first.
@@ -176,7 +178,7 @@ function parseRows(raw: unknown): { rows: Record<string, unknown>[] } | ChunkRef
   if (list.length > MAX_CHUNK_ROWS) return refuse(413, CHUNK_TOO_MANY_ROWS);
   const rows: Record<string, unknown>[] = [];
   for (const [i, item] of list.entries()) {
-    if (typeof item !== 'object' || item === null || Array.isArray(item)) return refuse(422, `rows[${i}] is not an object`);
+    if (!isRecord(item)) return refuse(422, `rows[${i}] is not an object`);
     const row = item as Record<string, unknown>;
     const bad = badValue(row);
     if (bad) return refuse(422, `rows[${i}].${bad} is not a column value`);

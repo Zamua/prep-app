@@ -8,6 +8,7 @@ import { IsoFormatError, parseIso } from '../../domain/time.js';
 import type { ReviewResult } from '../entities.js';
 import { SyncItemRejected, type Clock, type UserRepos } from '../ports.js';
 import { listTooLong, listType, modelAttributesType, RequestValidationError, type ValidationDetail } from '../validation.js';
+import { isRecord } from '../../domain/records.js';
 
 export const MAX_SYNC_CARDS = 100;
 export const MAX_SYNC_REVIEWS = 500;
@@ -43,11 +44,9 @@ export interface SyncResponse {
   reviews: ReviewResultRow[];
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-
 /** The two batch caps and the item-shape check. */
 export function parseBatch(body: unknown): { new_cards: Record<string, unknown>[]; reviews: Record<string, unknown>[] } {
-  const o = isObject(body) ? body : {};
+  const o = isRecord(body) ? body : {};
   const errors: ValidationDetail[] = [];
   const list = (name: string, max: number): Record<string, unknown>[] => {
     const raw = o[name];
@@ -57,10 +56,10 @@ export function parseBatch(body: unknown): { new_cards: Record<string, unknown>[
       return [];
     }
     raw.forEach((item, i) => {
-      if (!isObject(item)) errors.push(modelAttributesType(['body', name, i], item));
+      if (!isRecord(item)) errors.push(modelAttributesType(['body', name, i], item));
     });
     if (raw.length > max) errors.push(listTooLong(['body', name], raw, max));
-    return raw.filter(isObject);
+    return raw.filter(isRecord);
   };
   const newCards = list('new_cards', MAX_SYNC_CARDS);
   const reviews = list('reviews', MAX_SYNC_REVIEWS);

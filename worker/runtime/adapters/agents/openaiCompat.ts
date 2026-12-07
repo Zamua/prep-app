@@ -7,6 +7,7 @@
 // (`AgentBudgetExhausted`).
 import { AgentBudgetExhausted, AgentBusy, AgentTimeout, AgentUnavailable, type AgentPort, type AgentRequest } from '../../../app/ports.js';
 import { literal } from '../../../domain/grading/literal.js';
+import { asRecord, isRecord } from '../../../domain/records.js';
 
 export interface CompatConfig {
   apiKey: string;
@@ -107,7 +108,7 @@ export class OpenAICompatAgent implements AgentPort {
   private raiseForPayload(status: number, payload: Record<string, unknown>): never {
     const c = this.config;
     const raw = payload['error'];
-    const error: Record<string, unknown> = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : { message: raw === undefined || raw === null ? '' : String(raw) };
+    const error: Record<string, unknown> = isRecord(raw) ? raw : { message: raw === undefined || raw === null ? '' : String(raw) };
     const msg = (String(error['message'] || `HTTP ${status}`) || `HTTP ${status}`).trim().slice(0, MESSAGE_CAP);
     const type = String(error['type'] ?? '').trim().toLowerCase();
     const code = String(error['code'] ?? '').trim().toLowerCase();
@@ -155,7 +156,7 @@ export function describe(e: unknown): string {
 export async function payloadOf(res: Response): Promise<Record<string, unknown>> {
   try {
     const data = await res.json();
-    return data !== null && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
+    return asRecord(data);
   } catch {
     return {};
   }

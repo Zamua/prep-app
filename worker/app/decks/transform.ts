@@ -13,6 +13,7 @@ import { flatten, gone } from '../jobs/view.js';
 import { NO_FUNDING } from './pages.js';
 import { asInt } from '../validation.js';
 import { deckContextFor, transformSnapshot } from '../jobs/transform.js';
+import { asRecord } from '../../domain/records.js';
 
 
 export const TRANSFORM_PARTIAL = 'partials/transform_progress.html';
@@ -103,7 +104,6 @@ function newFields(m: Record<string, unknown>, old: Question): Fields {
   };
 }
 
-const asRecord = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const asArray = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
 export function buildTransformViewCtx(repos: UserRepos, opts: { scope: string; targetId: number; progress: Record<string, unknown> | null }): TransformViewCtx {

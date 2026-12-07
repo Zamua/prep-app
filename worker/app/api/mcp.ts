@@ -20,6 +20,7 @@ import { NotAnApkg, ZipEntryTooLarge, type ApkgReader, type ApkgWriter } from '.
 import { csvToDeck, deckToCsv, questionsForExport } from './deckIo.js';
 import { TOOLS, type McpTool } from './tools.js';
 import { cardJson, type V1Repos } from './v1.js';
+import { isRecord } from '../../domain/records.js';
 
 export const MCP_PROTOCOL_VERSION = '2025-06-18';
 export const SERVER_NAME = 'prep';
@@ -77,8 +78,8 @@ function coerce(type: PropType, v: unknown): unknown {
  * property stays absent; whether it is required is the handler's to say. */
 export function parseArgs(tool: McpTool, raw: unknown): { args: Record<string, unknown> } | { error: string } {
   if (raw === undefined || raw === null) raw = {};
-  if (typeof raw !== 'object' || Array.isArray(raw)) return { error: 'arguments must be an object' };
-  const given = raw as Record<string, unknown>;
+  if (!isRecord(raw)) return { error: 'arguments must be an object' };
+  const given = raw;
   const props = (tool.inputSchema['properties'] ?? {}) as Record<string, { type: PropType }>;
   const args: Record<string, unknown> = {};
   for (const [name, spec] of Object.entries(props)) {
@@ -363,8 +364,8 @@ export interface McpDeps {
 
 /** One JSON-RPC message. `body` is the parsed request; parse failure is the caller's. */
 export async function dispatch(repos: V1Repos, body: unknown, deps: McpDeps): Promise<ApiResult> {
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) return INVALID_REQUEST();
-  const message = body as Record<string, unknown>;
+  if (!isRecord(body)) return INVALID_REQUEST();
+  const message = body;
   const id = message['id'] ?? null;
   const method = message['method'];
   const params = (message['params'] ?? {}) as Record<string, unknown>;

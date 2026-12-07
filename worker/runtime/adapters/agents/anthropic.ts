@@ -4,6 +4,7 @@
 import { AgentBudgetExhausted, AgentUnavailable, type AgentPort, type AgentRequest } from '../../../app/ports.js';
 import { literal } from '../../../domain/grading/literal.js';
 import { aborted, deadline, describe, InvalidKeyShape, payloadOf } from './openaiCompat.js';
+import { asRecord } from '../../../domain/records.js';
 
 const API_URL = 'https://api.anthropic.com/v1/messages';
 const API_VERSION = '2023-06-01';
@@ -83,7 +84,7 @@ export class AnthropicAgent implements AgentPort {
  * request back, which would put the prompt in a log line. */
 function raiseForPayload(status: number, payload: Record<string, unknown>): never {
   const raw = payload['error'];
-  const error: Record<string, unknown> = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const error = asRecord(raw);
   const type = String(error['type'] ?? '').trim().toLowerCase();
   const msg = (String(error['message'] || `HTTP ${status}`) || `HTTP ${status}`).trim().slice(0, MESSAGE_CAP);
 
