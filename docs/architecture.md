@@ -403,7 +403,7 @@ timeout ceilings. Every secret arrives at runtime as a Worker secret
   mapping, and the schema migration. Repos return entities, so the
   round-trip test catches a half-done change.
 - **Adding an adapter.** It goes under `runtime/adapters/` behind a port
-  declared in `app/ports.ts`, and it is wired in `runtime/compose.ts`.
+  declared under `app/ports/`, and it is wired in `runtime/compose.ts`.
   If you find yourself importing it anywhere else, the layering test
   will say so.
 
