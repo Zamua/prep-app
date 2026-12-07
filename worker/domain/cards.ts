@@ -19,6 +19,12 @@ const answeredBy = (type: string) => {
 export const isChoiceType = (type: string): boolean => answeredBy(type) === 'choosing';
 export const isTypedAnswer = (type: string): boolean => answeredBy(type) === 'typing';
 
+/** A writer's type in its canonical spelling, or as sent when none matches. */
+export const canonicalType = (raw: string): string => asQuestionType(raw.trim().toLowerCase()) ?? raw;
+
+/** Whether a new card of this type would have nothing to choose from. */
+export const lacksChoices = (type: string, choices: readonly unknown[] | null | undefined): boolean => isChoiceType(canonicalType(type)) && !choices?.length;
+
 /** The text fields a card may leave empty. */
 export const OPTIONAL_FIELDS = ['topic', 'rubric', 'skeleton', 'language', 'explanation', 'answer_regex'] as const;
 export type OptionalField = (typeof OPTIONAL_FIELDS)[number];

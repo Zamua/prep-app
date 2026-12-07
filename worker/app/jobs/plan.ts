@@ -5,7 +5,7 @@
 //
 // The two LLM steps run in the JobCell, which holds no repositories, so
 // everything they read about the deck arrives in the job input.
-import { OPTIONAL_FIELDS, pickOptional } from '../../domain/cards.js';
+import { canonicalType, lacksChoices, OPTIONAL_FIELDS, pickOptional } from '../../domain/cards.js';
 import type { NewQuestion, QuestionType } from '../entities.js';
 import type { UserRepos } from '../ports.js';
 import { llmStep, type StepOutput, type WriteStepContext } from './registry.js';
@@ -266,6 +266,8 @@ export const expandStep = llmStep(async (ctx) => {
   const item = ctx.itemInput as PlanItem;
   const text = await ctx.agent.complete({ system: '', user: buildExpandPrompt(input, item) });
   const card = parseCardJson(text);
+  // Refused here, so the expansion is skipped like any other bad answer.
+  if (lacksChoices(card.type, card.choices)) throw new CardParseError(`card has no choices: ${card.type}`);
   // Backfill from the plan when the model dropped the tag.
   if (!card.topic && item.topic) card.topic = item.topic;
   const total = priorRound(ctx.outputs['plan'])?.items.length ?? 0;
@@ -274,17 +276,17 @@ export const expandStep = llmStep(async (ctx) => {
 });
 
 /** The column form of a generated card. A code card with no language falls
- * back to `go`; the type is stored as the model spelled it, since the column
- * is free text and the renderers branch on the four they know. */
+ * back to `go`; a type no list names is stored as the model spelled it. */
 export function toNewQuestion(card: GeneratedCard): NewQuestion {
+  const type = canonicalType(card.type);
   return {
-    type: card.type as QuestionType,
+    type: type as QuestionType,
     prompt: card.prompt,
     choices: card.choices ?? null,
     answer: card.answer,
     ...pickOptional(OPTIONAL_FIELDS, (f) => card[f] ?? null),
     rubric: card.rubric || null,
-    language: card.type === 'code' ? card.language || 'go' : (card.language ?? null),
+    language: type === 'code' ? card.language || 'go' : (card.language ?? null),
   };
 }
 

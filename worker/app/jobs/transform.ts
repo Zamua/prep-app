@@ -6,7 +6,7 @@
 // A JobCell holds the agent and no repositories, so the snapshot travels in
 // the job input, which also pins what the user reviewed to what the model
 // was shown.
-import { OPTIONAL_FIELDS, pickOptional } from '../../domain/cards.js';
+import { canonicalType, lacksChoices, OPTIONAL_FIELDS, pickOptional } from '../../domain/cards.js';
 import type { NewQuestion, Question, QuestionType } from '../entities.js';
 import type { TransformJobInput, UserRepos } from '../ports.js';
 import {
@@ -248,6 +248,8 @@ export const computeStep = llmStep(async (ctx) => {
   const plan = parseTransformPlan(text, input.scope);
   // The prompt's addition cap is advisory; the cap is enforced here.
   const cap = input.scope === 'reorganize' ? REORGANIZE_ADDITIONS_CAP : DECK_ADDITIONS_CAP;
+  // Dropped before the preview, so the user approves only what can be added.
+  plan.additions = plan.additions.filter((a) => !lacksChoices(a.type, a.choices));
   if (plan.additions.length > cap) plan.additions = plan.additions.slice(0, cap);
   return { value: plan, progress: transformComputed(plan) };
 });
@@ -257,7 +259,7 @@ export const computeStep = llmStep(async (ctx) => {
 export function mergeModification(existing: Question, m: CardModification): NewQuestion {
   const answer = Array.isArray(m.answer) ? (m.answer.length ? m.answer : existing.answer) : m.answer || existing.answer;
   return {
-    type: (m.type || existing.type) as QuestionType,
+    type: (m.type ? canonicalType(m.type) : existing.type) as QuestionType,
     prompt: m.prompt || existing.prompt,
     choices: m.choices ?? null,
     answer,

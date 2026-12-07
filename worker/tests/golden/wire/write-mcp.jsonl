@@ -3,7 +3,7 @@
 {"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"{\n  \"id\": 12\n}"}],"isError":false}}
 {"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"{\n  \"id\": 13\n}"}],"isError":false}}
 {"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"unknown type 'essay'; expected code|mcq|multi|short"}],"isError":true}}
-{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"{\n  \"id\": 13\n}"}],"isError":false}}
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"mcq cards need choices"}],"isError":true}}
 {"type":"mcq","topic":"geo","prompt":"Capital of Peru?","choices":"[\"Lima\",\"Cusco\"]","answer":"Lima","rubric":null,"created_at":"2026-03-14T15:00:00Z","suspended":0,"skeleton":null,"language":null,"explanation":null,"answer_regex":null}
 {"type":"multi","topic":null,"prompt":"Pick the primes","choices":"[\"2\",\"3\",\"4\"]","answer":"[\"2\",\"3\"]","rubric":null,"created_at":"2026-03-14T15:00:00Z","suspended":0,"skeleton":null,"language":null,"explanation":null,"answer_regex":null}
 {"type":"multi","topic":null,"prompt":"Hand-written multi","choices":"[\"a\",\"b\"]","answer":"a, b","rubric":null,"created_at":"2026-03-14T15:00:00Z","suspended":0,"skeleton":null,"language":null,"explanation":null,"answer_regex":null}
@@ -16,4 +16,4 @@
 {"type":"code","topic":"t","prompt":"new code","choices":"[\"a\",\"b\"]","answer":"a","rubric":"r","created_at":"2026-03-14T15:00:00+00:00","suspended":0,"skeleton":"s","language":"go","explanation":"e","answer_regex":"a"}
 {"type":"mcq","topic":"t","prompt":"new mcq","choices":"[\"a\",\"b\"]","answer":"a","rubric":"r","created_at":"2026-03-14T15:00:00+00:00","suspended":0,"skeleton":null,"language":null,"explanation":"e","answer_regex":"a"}
 {"type":"multi","topic":"t","prompt":"new multi","choices":"[\"a\",\"b\"]","answer":"[\"a\"]","rubric":"r","created_at":"2026-03-14T15:00:00+00:00","suspended":0,"skeleton":null,"language":null,"explanation":"e","answer_regex":"a"}
-{"type":"mcq","topic":null,"prompt":"updated","choices":null,"answer":"b","rubric":null,"created_at":"2026-03-14T15:00:00+00:00","suspended":0,"skeleton":null,"language":null,"explanation":"e","answer_regex":null}
+{"type":"short","topic":"t","prompt":"new short","choices":"[\"a\",\"b\"]","answer":"a","rubric":"r","created_at":"2026-03-14T15:00:00+00:00","suspended":0,"skeleton":null,"language":null,"explanation":"e","answer_regex":"a"}
