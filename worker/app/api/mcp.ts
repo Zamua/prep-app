@@ -1,6 +1,7 @@
 // The MCP-over-HTTP server: one JSON-RPC 2.0 message per request, the tool
 // catalog of tools.ts, and the same user-scoped repositories the REST
 // surface uses.
+import { OPTIONAL_FIELDS, pickOptional } from '../../domain/cards.js';
 import { parseIso } from '../../domain/time.js';
 import { ankiNotesToDeck } from '../decks/anki.js';
 import { buildApkg } from '../decks/ankiExport.js';
@@ -112,15 +113,10 @@ function buildNewQuestion(args: Record<string, unknown>): NewQuestion | ToolResu
   const choices = args['choices'] as string[] | undefined;
   return {
     type,
-    topic: arg(args, 'topic') || null,
     prompt,
     answer,
     choices: choices && choices.length ? choices : null,
-    rubric: arg(args, 'rubric') || null,
-    skeleton: arg(args, 'skeleton') || null,
-    language: arg(args, 'language') || null,
-    answer_regex: arg(args, 'answer_regex') || null,
-    explanation: arg(args, 'explanation') || null,
+    ...pickOptional(OPTIONAL_FIELDS, (f) => arg(args, f) || null),
   };
 }
 

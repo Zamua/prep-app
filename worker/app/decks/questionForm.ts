@@ -1,6 +1,7 @@
 // The new-question and edit-question forms take the same fields in the
 // same shape, so one parse serves both: the entity when it validates, the
 // raw fields the template re-renders so typed input survives an error.
+import { isChoiceType, OPTIONAL_FIELDS, pickOptional } from '../../domain/cards.js';
 import { asQuestionType, QUESTION_TYPES, type NewQuestion, type Question } from '../entities.js';
 
 
@@ -17,17 +18,16 @@ export interface ParsedQuestionForm {
   error: string | null;
 }
 
+/** The form has no explanation box, so an edit leaves the stored one alone. */
+const FORM_FIELDS = OPTIONAL_FIELDS.filter((f) => f !== 'explanation');
+
 const field = (form: URLSearchParams, name: string): string => (form.get(name) ?? '').trim();
 
 export function parseQuestionForm(form: URLSearchParams): ParsedQuestionForm {
   const qtype = field(form, 'type');
   const prompt = field(form, 'prompt');
   const answerRaw = field(form, 'answer');
-  const topic = field(form, 'topic') || null;
-  const skeleton = field(form, 'skeleton') || null;
-  const language = field(form, 'language') || null;
-  const rubric = field(form, 'rubric') || null;
-  const answerRegex = field(form, 'answer_regex') || null;
+  const optional = pickOptional(FORM_FIELDS, (f) => field(form, f) || null);
   const choicesRaw = field(form, 'choices');
   const lines = splitLines(choicesRaw).map((s) => s.trim()).filter(Boolean);
   const choices = lines.length ? lines : null;
@@ -36,11 +36,7 @@ export function parseQuestionForm(form: URLSearchParams): ParsedQuestionForm {
     type: qtype,
     prompt,
     answer: answerRaw,
-    topic: topic ?? '',
-    skeleton: skeleton ?? '',
-    language: language ?? '',
-    rubric: rubric ?? '',
-    answer_regex: answerRegex ?? '',
+    ...pickOptional(FORM_FIELDS, (f) => optional[f] ?? ''),
     choices: choicesRaw,
   };
 
@@ -49,9 +45,9 @@ export function parseQuestionForm(form: URLSearchParams): ParsedQuestionForm {
   if (type === null) error = `Type must be one of: ${QUESTION_TYPES.join(', ')}.`;
   else if (!prompt) error = 'Prompt is required.';
   else if (!answerRaw) error = 'Answer is required.';
-  else if ((qtype === 'mcq' || qtype === 'multi') && !choices) {
+  else if (isChoiceType(qtype) && !choices) {
     error = `${qtype.toUpperCase()} questions need at least one choice (one per line).`;
-  } else if (qtype === 'code' && !language) error = 'Code questions need a language.';
+  } else if (qtype === 'code' && !optional.language) error = 'Code questions need a language.';
 
   if (error || type === null) return { question: null, raw, error };
 
@@ -70,17 +66,7 @@ export function parseQuestionForm(form: URLSearchParams): ParsedQuestionForm {
   }
 
   return {
-    question: {
-      type,
-      prompt,
-      answer,
-      topic,
-      choices,
-      rubric,
-      skeleton,
-      language,
-      answer_regex: answerRegex,
-    },
+    question: { type, prompt, answer, choices, ...optional },
     raw,
     error: null,
   };
@@ -100,13 +86,9 @@ export function questionFormFromEntity(q: Question): QuestionFormRaw {
   }
   return {
     type: q.type,
-    topic: q.topic ?? '',
     prompt: q.prompt,
     choices: q.choices ? q.choices.join('\n') : '',
     answer,
-    rubric: q.rubric ?? '',
-    skeleton: q.skeleton ?? '',
-    language: q.language ?? '',
-    answer_regex: q.answer_regex ?? '',
+    ...pickOptional(FORM_FIELDS, (f) => q[f] ?? ''),
   };
 }

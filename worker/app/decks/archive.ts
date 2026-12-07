@@ -3,6 +3,7 @@
 // FSRS state, the review log and the queue, so an import restores a deck
 // rather than appending to one. V2 uses archive_id to join fresh question ids
 // across files; v1 falls back to prompt.
+import { OPTIONAL_FIELDS, pickOptional } from '../../domain/cards.js';
 import { literal, literalList } from '../../domain/grading/literal.js';
 import { IsoFormatError, isoUtc, parseIso } from '../../domain/time.js';
 import { parseCsvRecords, writeRow } from '../api/csv.js';
@@ -368,15 +369,10 @@ function importCards(
     const optional = (name: string): string | null => archiveContent(version, row, name) || null;
     const question: NewQuestion = {
       type,
-      topic: optional('topic'),
       prompt,
       answer,
       choices,
-      rubric: optional('rubric'),
-      skeleton: optional('skeleton'),
-      language: optional('language'),
-      answer_regex: optional('answer_regex'),
-      explanation: optional('explanation'),
+      ...pickOptional(OPTIONAL_FIELDS, optional),
     };
     let qid: number;
     try {

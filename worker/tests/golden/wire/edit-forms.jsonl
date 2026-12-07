@@ -1,9 +1,9 @@
-{"type":"mcq","topic":"geo","prompt":"Capital of Peru?","choices":"Lima\nCusco","answer":"Lima","rubric":"","skeleton":"","language":"","answer_regex":""}
-{"type":"multi","topic":"","prompt":"Pick the primes","choices":"2\n3\n4","answer":"2\n3","rubric":"","skeleton":"","language":"","answer_regex":""}
-{"type":"multi","topic":"","prompt":"Hand-written multi","choices":"a\nb","answer":"a, b","rubric":"","skeleton":"","language":"","answer_regex":""}
-{"type":"code","topic":"","prompt":"Reverse a list","choices":"","answer":"xs[::-1]","rubric":"- slices\n- copies","skeleton":"def rev(xs):\n    ","language":"python","answer_regex":""}
-{"type":"short","topic":"","prompt":"Odd short, \"quoted\", ünïcode","choices":"yes\nno","answer":"yes","rubric":"r","skeleton":"","language":"","answer_regex":"y(es)?"}
-{"type":"short","topic":"","prompt":"Legacy skeleton","choices":"","answer":"x","rubric":"","skeleton":"old","language":"go","answer_regex":""}
-{"type":"essay","topic":"","prompt":"A type no list names","choices":"","answer":"free","rubric":"","skeleton":"","language":"","answer_regex":""}
-{"type":"mcq","topic":"","prompt":"Unreadable choices","choices":"","answer":"a","rubric":"","skeleton":"","language":"","answer_regex":""}
-{"type":"short","topic":"","prompt":"Bare and suspended","choices":"","answer":"z","rubric":"","skeleton":"","language":"","answer_regex":""}
+{"answer":"Lima","answer_regex":"","choices":"Lima\nCusco","language":"","prompt":"Capital of Peru?","rubric":"","skeleton":"","topic":"geo","type":"mcq"}
+{"answer":"2\n3","answer_regex":"","choices":"2\n3\n4","language":"","prompt":"Pick the primes","rubric":"","skeleton":"","topic":"","type":"multi"}
+{"answer":"a, b","answer_regex":"","choices":"a\nb","language":"","prompt":"Hand-written multi","rubric":"","skeleton":"","topic":"","type":"multi"}
+{"answer":"xs[::-1]","answer_regex":"","choices":"","language":"python","prompt":"Reverse a list","rubric":"- slices\n- copies","skeleton":"def rev(xs):\n    ","topic":"","type":"code"}
+{"answer":"yes","answer_regex":"y(es)?","choices":"yes\nno","language":"","prompt":"Odd short, \"quoted\", ünïcode","rubric":"r","skeleton":"","topic":"","type":"short"}
+{"answer":"x","answer_regex":"","choices":"","language":"go","prompt":"Legacy skeleton","rubric":"","skeleton":"old","topic":"","type":"short"}
+{"answer":"free","answer_regex":"","choices":"","language":"","prompt":"A type no list names","rubric":"","skeleton":"","topic":"","type":"essay"}
+{"answer":"a","answer_regex":"","choices":"","language":"","prompt":"Unreadable choices","rubric":"","skeleton":"","topic":"","type":"mcq"}
+{"answer":"z","answer_regex":"","choices":"","language":"","prompt":"Bare and suspended","rubric":"","skeleton":"","topic":"","type":"short"}

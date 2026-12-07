@@ -2,16 +2,12 @@
 // are the column names; a cell holds one user, so no row carries a user
 // column.
 
+import { asQuestionType, CARD_FIELDS, QUESTION_TYPES, type OptionalField, type QuestionType } from '../domain/cards.js';
 import type { Session, SessionState, SessionStatus } from '../domain/study/session.js';
 
 export type { SessionState, SessionStatus };
 
-export const QUESTION_TYPES = ['code', 'mcq', 'multi', 'short'] as const;
-export type QuestionType = (typeof QUESTION_TYPES)[number];
-
-/** The type a string names, or null. */
-export const asQuestionType = (raw: string): QuestionType | null =>
-  (QUESTION_TYPES as readonly string[]).includes(raw) ? (raw as QuestionType) : null;
+export { asQuestionType, CARD_FIELDS, QUESTION_TYPES, type QuestionType };
 export type DeckType = 'srs' | 'trivia';
 export type ReviewResult = 'right' | 'wrong';
 
@@ -79,54 +75,35 @@ export interface TriviaSourceMeta {
   context_prompt: string | null;
 }
 
-export interface NewQuestion {
+export interface NewQuestion extends Partial<Record<Exclude<OptionalField, 'rubric'>, string | null>> {
   type: QuestionType;
   prompt: string;
   /** A list for `multi` is stored as its JSON. */
   answer: string | string[];
-  topic?: string | null;
   choices?: string[] | null;
   /** A list is stored as `- item` lines. */
   rubric?: string | string[] | null;
-  skeleton?: string | null;
-  language?: string | null;
-  explanation?: string | null;
-  answer_regex?: string | null;
 }
 
-export interface Question {
+export interface Question extends Record<OptionalField, string | null> {
   id: number;
   deck_id: number;
   type: QuestionType;
-  topic: string | null;
   prompt: string;
   choices: string[] | null;
   answer: string;
-  rubric: string | null;
   created_at: string;
   suspended: boolean;
-  skeleton: string | null;
-  language: string | null;
-  explanation: string | null;
-  answer_regex: string | null;
 }
 
-/** A card's own content, in the order every export writes it: the JSON
- * view, the MCP tools and the CSV header. */
-export const CARD_FIELDS = ['type', 'topic', 'prompt', 'answer', 'choices', 'rubric', 'skeleton', 'language', 'answer_regex', 'explanation'] as const satisfies readonly (keyof Question)[];
-
-export interface DeckCard {
+/** The deck page's row, which carries no explanation. */
+export interface DeckCard extends Record<Exclude<OptionalField, 'explanation'>, string | null> {
   id: number;
   type: QuestionType;
-  topic: string | null;
   prompt: string;
   choices: string[] | null;
   answer: string;
-  rubric: string | null;
   suspended: boolean;
-  skeleton: string | null;
-  language: string | null;
-  answer_regex: string | null;
   step: number;
   next_due: string | null;
   last_review: string | null;

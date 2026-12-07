@@ -1,6 +1,8 @@
 // The "discuss this card" payload: one prefilled chat URL per provider. The
 // message embeds the whole card context, so it is composed server-side.
 
+import { isChoiceType } from '../../domain/cards.js';
+
 export const CHAT_PROVIDERS: Record<string, { label: string; url: string }> = {
   claude: { label: 'Claude', url: 'https://claude.ai/new?q={q}' },
   chatgpt: { label: 'ChatGPT', url: 'https://chatgpt.com/?q={q}' },
@@ -52,7 +54,7 @@ export function buildMessage(opts: {
   parts.push(trim(q.prompt ?? ''));
 
   const choices = q.choices_list ?? [];
-  if ((qtype === 'mcq' || qtype === 'multi') && choices.length) {
+  if (isChoiceType(qtype) && choices.length) {
     parts.push('\n**Choices:**');
     for (const c of choices) {
       let mark = '';
@@ -64,7 +66,7 @@ export function buildMessage(opts: {
 
   if (idk) {
     parts.push("\n**My answer:** _(I don't know \u2014 skipped)_");
-  } else if (userAnswer && qtype !== 'mcq' && qtype !== 'multi') {
+  } else if (userAnswer && !isChoiceType(qtype)) {
     parts.push('\n**My answer:**');
     if (qtype === 'code') {
       parts.push('```');
@@ -75,7 +77,7 @@ export function buildMessage(opts: {
     }
   }
 
-  if (q.answer && qtype !== 'mcq' && qtype !== 'multi') {
+  if (q.answer && !isChoiceType(qtype)) {
     parts.push('\n**Model answer:**');
     if (qtype === 'code') {
       parts.push('```');

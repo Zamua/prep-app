@@ -5,6 +5,7 @@
 //
 // The two LLM steps run in the JobCell, which holds no repositories, so
 // everything they read about the deck arrives in the job input.
+import { OPTIONAL_FIELDS, pickOptional } from '../../domain/cards.js';
 import type { NewQuestion, QuestionType } from '../entities.js';
 import type { UserRepos } from '../ports.js';
 import { llmStep, type StepOutput, type WriteStepContext } from './registry.js';
@@ -278,15 +279,12 @@ export const expandStep = llmStep(async (ctx) => {
 export function toNewQuestion(card: GeneratedCard): NewQuestion {
   return {
     type: card.type as QuestionType,
-    topic: card.topic ?? null,
     prompt: card.prompt,
     choices: card.choices ?? null,
     answer: card.answer,
+    ...pickOptional(OPTIONAL_FIELDS, (f) => card[f] ?? null),
     rubric: card.rubric || null,
-    skeleton: card.skeleton ?? null,
     language: card.type === 'code' ? card.language || 'go' : (card.language ?? null),
-    explanation: card.explanation ?? null,
-    answer_regex: card.answer_regex ?? null,
   };
 }
 
