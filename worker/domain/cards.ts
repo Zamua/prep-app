@@ -25,6 +25,29 @@ export const canonicalType = (raw: string): string => asQuestionType(raw.trim().
 /** Whether a new card of this type would have nothing to choose from. */
 export const lacksChoices = (type: string, choices: readonly unknown[] | null | undefined): boolean => isChoiceType(canonicalType(type)) && !choices?.length;
 
+/** Other names a model gives a type, with the punctuation removed. */
+const GENERATED_SPELLINGS = new Map<string, QuestionType>([
+  ['coding', 'code'],
+  ['multiplechoice', 'mcq'],
+  ['multipleanswer', 'multi'],
+  ['multipleselect', 'multi'],
+  ['multiselect', 'multi'],
+  ['shortanswer', 'short'],
+]);
+
+/** The type a model's spelling names, or null. */
+export function generatedType(raw: string): QuestionType | null {
+  const key = raw.toLowerCase().replace(/[^a-z]/g, '');
+  return asQuestionType(key) ?? GENERATED_SPELLINGS.get(key) ?? null;
+}
+
+/** The type a generated card is stored under, or null when it must not be
+ * stored: a type no list names, or nothing to choose from. */
+export function storableType(raw: string, choices: readonly unknown[] | null | undefined): QuestionType | null {
+  const type = generatedType(raw);
+  return type === null || lacksChoices(type, choices) ? null : type;
+}
+
 /** The text fields a card may leave empty. */
 export const OPTIONAL_FIELDS = ['topic', 'rubric', 'skeleton', 'language', 'explanation', 'answer_regex'] as const;
 export type OptionalField = (typeof OPTIONAL_FIELDS)[number];

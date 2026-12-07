@@ -125,7 +125,10 @@ export const planProgress = (items: readonly PlanItem[], round: number): JsonRec
 
 export const expandProgress = (generated: number, total: number): JsonRecord => ({ generated_count: generated, total });
 
-export const planResult = (addedIds: readonly number[]): JsonRecord => ({ result: { status: 'completed', added_ids: [...addedIds] } });
+/** `dropped` counts generated cards that were not fit to store. */
+export const planResult = (addedIds: readonly number[], dropped = 0): JsonRecord => ({
+  result: { status: 'completed', added_ids: [...addedIds], ...(dropped ? { dropped } : {}) },
+});
 
 // ---- trivia ------------------------------------------------------------------
 
@@ -231,6 +234,8 @@ export interface TransformPlan {
   deck_renames: DeckRenameOp[];
   deck_deletions: number[];
   notes?: string;
+  /** Additions left out as not fit to store. */
+  dropped?: number;
 }
 
 export interface TransformResult {
@@ -241,6 +246,7 @@ export interface TransformResult {
   renamed_deck_ids: number[];
   moved_card_ids: number[];
   deleted_deck_ids: number[];
+  dropped?: number;
 }
 
 export const emptyTransformResult = (): TransformResult => ({
@@ -295,7 +301,7 @@ export function coerceTransformPlan(value: unknown, scope: string): TransformPla
       deck_renames: renames,
       deck_deletions: asInts(value['deck_deletions']),
     },
-    { notes: asString(value['notes']) },
+    { notes: asString(value['notes']), dropped: asInt(value['dropped']) },
   );
 }
 
