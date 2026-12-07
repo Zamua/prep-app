@@ -486,14 +486,16 @@ the tombstone and the profile, every write re-plans the alarm, and every
 rendered page builds `pageContext`, so those reads must seek or walk a
 range bounded by current work (cards due now, one session's answers, a
 `LIMIT`), never a table that grows with history. `tests/rows/` pins the
-study and authoring requests, the dashboard and the deck page: a plan
-check that always runs, and rows-read ceilings measured by replaying a
-recording in workerd, with activity logging on. The `workerd` dev dependency
-runs them in `make test` and the pre-commit hook; `make rows` prints the
-figures (`WORKERD=/path/to/workerd` for another binary). Without a binary
-they are skipped with a warning. The deck page
-still lists every card of its deck, and the dashboard still counts a trivia
-deck's mastery from its cards.
+study and authoring requests, the dashboard, the deck page and the offline
+snapshot: a plan check that always runs, and rows-read ceilings measured by
+replaying a recording in workerd, with activity logging on. The `workerd`
+dev dependency runs them in `make test` and the pre-commit hook; `make rows`
+prints the figures (`WORKERD=/path/to/workerd` for another binary). Without
+a binary they are skipped with a warning. The deck page lists its newest
+cards `DECK_PAGE_SIZE` at a time (by id, off the deck index) and appends the
+next ones from `/deck/<name>/cards`, so it never walks a whole deck. The
+dashboard still counts a trivia deck's mastery from its cards, and the
+offline snapshot is every SRS card by design.
 
 **Two counts are kept instead of counted**, and both are derived:
 

@@ -243,3 +243,29 @@
 }
 .link-btn:hover { color: var(--wrong); text-decoration-color: var(--wrong); }
 .link-btn:active { color: var(--wrong); }
+
+/* "Show more": the list's last item. The spinner sits in the button's own
+ * padding, so pending changes no size. */
+.qcards-more {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+}
+.qcards-more .card-index-hint { margin: 0; }
+.qcards-more-btn { position: relative; padding-inline: 2.6rem; }
+.qcards-more-btn.htmx-request { pointer-events: none; opacity: 0.7; }
+.qcards-more-btn.htmx-request::before {
+  content: "";
+  position: absolute;
+  left: 1rem;
+  top: calc(50% - 0.45rem);
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: btn-async-spin 700ms linear infinite;
+}

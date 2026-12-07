@@ -142,6 +142,16 @@ export class SqlQuestionRepo implements QuestionRepo {
   }
 
   listInDeck(deckId: number): DeckCard[] {
+    return this.deckCards('q.deck_id = ?', 'cards.next_due ASC, q.id ASC', null, deckId);
+  }
+
+  newestInDeck(deckId: number, limit: number, before: number | null): DeckCard[] {
+    // The deck index holds a deck's ids in order, so this stops at `limit`.
+    if (before === null) return this.deckCards('q.deck_id = ?', 'q.id DESC', limit, deckId);
+    return this.deckCards('q.deck_id = ? AND q.id < ?', 'q.id DESC', limit, deckId, before);
+  }
+
+  private deckCards(where: string, order: string, limit: number | null, ...bindings: number[]): DeckCard[] {
     return this.db
       .all(
         `SELECT q.id, q.type, q.prompt, q.suspended, q.answer, q.choices,
@@ -153,10 +163,11 @@ export class SqlQuestionRepo implements QuestionRepo {
            FROM questions q
            LEFT JOIN cards ON cards.question_id = q.id
            LEFT JOIN reviews r ON r.question_id = q.id AND r.id > COALESCE(cards.counted_through, 0)
-          WHERE q.deck_id = ?
+          WHERE ${where}
           GROUP BY q.id
-          ORDER BY cards.next_due ASC, q.id ASC`,
-        deckId,
+          ORDER BY ${order}${limit === null ? '' : ' LIMIT ?'}`,
+        ...bindings,
+        ...(limit === null ? [] : [limit]),
       )
       .map(rowToDeckCard);
   }
@@ -167,8 +178,19 @@ export class SqlQuestionRepo implements QuestionRepo {
       .map(rowToQuestion);
   }
 
+  dueInDeck(deckId: number, at: string): number {
+    // Off the due index, which holds only due cards, not the deck's.
+    const row = this.db.first<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM cards CROSS JOIN questions q ON q.id = cards.question_id
+        WHERE cards.next_due <= ? AND q.deck_id = ? AND COALESCE(q.suspended, 0) = 0`,
+      at,
+      deckId,
+    );
+    return Number(row?.n ?? 0);
+  }
+
   countInDeck(deckId: number): number {
-    return Number(this.db.first<{ n: number }>('SELECT COUNT(*) AS n FROM questions WHERE deck_id = ?', deckId)?.n ?? 0);
+    return Number(this.db.first<{ n: number }>('SELECT cards AS n FROM deck_card_counts WHERE deck_id = ?', deckId)?.n ?? 0);
   }
 
   cardForTransform(qid: number): TransformCard | null {

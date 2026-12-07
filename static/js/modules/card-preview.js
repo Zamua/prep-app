@@ -33,16 +33,17 @@ export function init() {
     dlg.showModal();
   }
 
-  document.querySelectorAll(".qcard").forEach((card) => {
-    card.addEventListener("click", (e) => {
-      if (e.target.closest(INTERACTIVE_SELECTOR)) return;
-      openPreview(card);
-    });
-    card.addEventListener("keydown", (e) => {
-      if (e.key !== "Enter" && e.key !== " ") return;
-      if (e.target.closest("form, button, summary, a, input, textarea")) return;
-      e.preventDefault();
-      openPreview(card);
-    });
+  // Delegated: cards appended later need no wiring.
+  document.addEventListener("click", (e) => {
+    const card = e.target.closest(".qcard");
+    if (!card || e.target.closest(INTERACTIVE_SELECTOR)) return;
+    openPreview(card);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const card = e.target.closest(".qcard");
+    if (!card || e.target.closest("form, button, summary, a, input, textarea")) return;
+    e.preventDefault();
+    openPreview(card);
   });
 }
