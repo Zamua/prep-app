@@ -5,6 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import { csvToDeck, deckToCsv } from '../app/api/deckIo.js';
 import { dispatch } from '../app/api/mcp.js';
+import { TOOLS } from '../app/api/tools.js';
+import { CARD_FIELDS, QUESTION_TYPES } from '../app/entities.js';
 import { listCards } from '../app/api/v1.js';
 import { deckToPrepdeck, prepdeckToDeck } from '../app/decks/archive.js';
 import { parseQuestionForm, questionFormFromEntity } from '../app/decks/questionForm.js';
@@ -21,6 +23,9 @@ const AT = '2026-03-14T15:00:00Z';
 
 const golden = (name: string, text: string) => expect(text).toMatchFileSnapshot(`./golden/wire/${name}`);
 const lines = (values: readonly unknown[]): string => values.map((v) => JSON.stringify(v)).join('\n') + '\n';
+/** For objects that never leave the process, where key order means nothing. */
+const sortedLines = (values: readonly unknown[]): string =>
+  lines(JSON.parse(JSON.stringify(values), (_k, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v)) as unknown[]);
 
 interface Stored {
   type: string;
@@ -119,7 +124,7 @@ describe('the wire format of stored cards', () => {
     const questions = ids.map((id) => c.repos.questions.get(id)!);
     await golden('study-cards.jsonl', lines(questions.flatMap((q) => [study.cardPayload(q), study.revealedPayload(q)])));
     await golden('edit-forms.jsonl', lines(questions.map(questionFormFromEntity)));
-    await golden('entities.jsonl', lines([...questions, ...c.repos.questions.listInDeck(deckId)]));
+    await golden('entities.jsonl', sortedLines([...questions, ...c.repos.questions.listInDeck(deckId)]));
     await golden('transform-input.jsonl', lines(c.repos.questions.cardsForTransform(deckId)));
   });
 });
@@ -162,7 +167,7 @@ describe('what a write stores', () => {
     );
     const planned = ['code', 'essay'].map((type) => toNewQuestion({ type, prompt: 'p', answer: 'a', rubric: '' }));
     const merged = mergeModification(c.repos.questions.get(ids[4]!)!, { question_id: ids[4]!, type: '', prompt: '', answer: '', rubric: '' });
-    await golden('write-forms-jobs.jsonl', lines([...forms, ...planned, merged]));
+    await golden('write-forms-jobs.jsonl', sortedLines([...forms, ...planned, merged]));
 
     for (const [i, id] of [ids[4]!, ids[3]!].entries()) {
       const q = { type: 'short' as const, prompt: `edited ${i}`, answer: 'a', skeleton: 'dropped', language: 'dropped' };
@@ -198,5 +203,15 @@ describe('the wire format of a study session', () => {
       out.push([name, c.repos.sessions.listRecent(), study.sessionNext(deps(c), name), c.repos.sessions.get(name)?.status]);
     }
     await golden('study-sessions.jsonl', lines(out));
+  });
+});
+
+describe('the published schemas name the spec', () => {
+  const schemaOf = (tool: string) => TOOLS.find((t) => t.name === tool)!.inputSchema['properties'] as Record<string, { enum?: string[] }>;
+
+  it.each(['prep_add_card', 'prep_update_card'])('%s takes every card field and type', (tool) => {
+    const props = schemaOf(tool);
+    expect(CARD_FIELDS.filter((f) => !(f in props))).toEqual([]);
+    expect([...props['type']!.enum!].sort()).toEqual([...QUESTION_TYPES].sort());
   });
 });
