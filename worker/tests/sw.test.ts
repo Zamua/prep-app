@@ -18,19 +18,19 @@ beforeAll(async () => {
   sw = await import("../runtime/sw");
 });
 
-/** Every module `entry` reaches through a relative or `@/` import, static or
+/** Every module `entry` reaches through a relative import, static or
  * dynamic, as paths under static/js. */
 function moduleClosure(entry: string): Set<string> {
   const js = join(STATIC, "js");
   const seen = new Set<string>();
   const queue = [entry];
-  const specifier = /(?:\bfrom\s*|\bimport\s*\(?\s*)["']((?:\.{1,2}\/|@\/)[^"']+)["']/g;
+  const specifier = /(?:\bfrom\s*|\bimport\s*\(?\s*)["'](\.{1,2}\/[^"']+)["']/g;
   while (queue.length) {
     const rel = queue.shift()!;
     if (seen.has(rel)) continue;
     seen.add(rel);
     for (const [, spec] of readFileSync(join(js, rel), "utf8").matchAll(specifier)) {
-      queue.push(spec!.startsWith("@/") ? spec!.slice(2) : normalize(join(dirname(rel), spec!)));
+      queue.push(normalize(join(dirname(rel), spec!)));
     }
   }
   return seen;

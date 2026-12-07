@@ -259,8 +259,5 @@
   {% endif %}
 </article>
 
-<script type="module">
-  import {init} from "@/modules/trivia-card.js";
-  init();
-</script>
+<script type="module" src="{{ root }}/static/js/v{{ build_token|default(0) }}/pages/trivia-card.js"></script>
 {% endblock %}

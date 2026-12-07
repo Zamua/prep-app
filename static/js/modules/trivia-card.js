@@ -21,7 +21,7 @@
 // Standalone /trivia/<qid> deep links use the default navigation;
 // no Next-card / keyboard concern there.
 
-import {attachDeclarative as attachSubmitPending} from "@/modules/submit-pending.js";
+import {attachDeclarative as attachSubmitPending} from "./submit-pending.js";
 
 let prefetchedHtml = null;
 let prefetchedUrl = null;

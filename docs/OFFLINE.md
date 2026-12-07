@@ -156,9 +156,8 @@ mini-app**: one page, its own JS modules, the shared stylesheet.
     the current one; see the shell-token construction in the SW
     section); font-family stacks already fall back to system fonts,
     so the missing web font degrades gracefully offline,
-  - declares its own importmap for `@/` at the same versioned JS
-    prefix,
-  - loads a single `offline-app.js` bootstrap module.
+  - loads a single `offline-app.js` bootstrap module from the same
+    versioned JS prefix, which its relative imports stay inside.
 - **JS modules**, under `static/js/offline/`:
   - `offline-app.js`: bootstrap, view switching (dashboard / card /
     verdict / author / empty), the status line, the needs-attention
@@ -263,8 +262,8 @@ references URLs that are not in it. Offline cold launch would render
 an unstyled shell with dead JS, precisely for the user who
 preflighted at the last online moment. So the SW asks for the shell
 with its own token in the query string, and the `/offline` route
-echoes THAT token into the shell's stylesheet URL and importmap
-prefix (the token is validated against the token charset before
+echoes THAT token into the shell's stylesheet and script
+URLs (the token is validated against the token charset before
 being echoed, never reflected raw). Shell and precache keys are
 consistent by construction: every URL the cached shell references is
 a URL the same install stored. If a deploy does race the install,
@@ -785,7 +784,7 @@ matter:
   catches a renamed CSS file breaking offline silently.
 - The reverse: every import specifier reachable from
   `offline-app.js`, transitively through every module it pulls in and
-  resolving the `@/` importmap prefix, appears in the list. The
+  appears in the list. The
   forward check only validates URLs already listed; this one catches
   an import added to a shared module later, which would break the
   offline cold launch (the module fetch rejects) while staying green

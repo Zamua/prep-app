@@ -2,7 +2,6 @@
 {% block title %}prep · flashcards that remember for you{% endblock %}
 {% block page_class %}landing{% endblock %}
 {% block head_preload %}
-{%- set _js = root ~ '/static/js/v' ~ (build_token|default(0)) -%}
 {# Which of the two regions below this visitor gets, decided BEFORE
    the first paint. A device holding cards must never see the splash,
    and IndexedDB is async: any probe of it answers after the page has
@@ -14,45 +13,7 @@
 
    A visitor with no cards -- almost everyone who reaches this page --
    runs one getItem and stops. #}
-<script>
-(function () {
-  // Everything dashboard/local-host.js imports, declared here rather
-  // than as <link rel=modulepreload> markup: a link in the head would
-  // charge every visitor for a page almost none of them get. The two
-  // paths that are about to fetch the chain inject it themselves, so
-  // its four request levels start as one. local-host.js is left out;
-  // both of those paths import it in the same tick.
-  var CHAIN = [
-    "dashboard/components.js",
-    "dashboard/local-source.js",
-    "dashboard/source.js",
-    "offline/grader.js",
-    "offline/scheduler.js",
-    "offline/store.js",
-    "study/dom.js",
-    "study/source.js"
-  ];
-  window.__prepPreloadLocalDecks = function () {
-    for (var i = 0; i < CHAIN.length; i++) {
-      var link = document.createElement("link");
-      link.rel = "modulepreload";
-      link.href = "{{ _js }}/" + CHAIN[i];
-      document.head.appendChild(link);
-    }
-  };
-  try {
-    if (localStorage.getItem("prep:offline_snapshot") !== "1") return;
-  } catch (e) {
-    return;
-  }
-  document.documentElement.setAttribute("data-local-decks", "");
-  window.__prepPreloadLocalDecks();
-  import("{{ _js }}/dashboard/local-host.js").then(
-    function (m) { m.mount(); },
-    function () {}
-  );
-})();
-</script>
+<script src="{{ root }}/static/js/v{{ build_token|default(0) }}/pages/landing-prepaint.js"></script>
 {% endblock %}
 {% block header_extra %}
   {# Sign-in chip in the masthead — mirrors the user-indicator slot on

@@ -8,7 +8,7 @@
 // inserts) still get the behavior without re-binding.
 //
 // Usage:
-//   import {init} from "@/modules/qcard-suspend.js";
+//   import {init} from "./qcard-suspend.js";
 //   init();
 
 const SUSPEND_FORM_CLASSES = new Set([

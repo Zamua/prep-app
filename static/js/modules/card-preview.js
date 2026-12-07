@@ -13,7 +13,7 @@
 // element).
 //
 // Usage:
-//   import {init} from "@/modules/card-preview.js";
+//   import {init} from "./card-preview.js";
 //   init();
 
 const INTERACTIVE_SELECTOR =

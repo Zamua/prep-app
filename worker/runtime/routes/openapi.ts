@@ -17,6 +17,7 @@ export const OPENAPI_DOCUMENT: Record<string, unknown> = doc as Record<string, u
 const SWAGGER_CSS = '<link type="text/css" rel="stylesheet" href="/static/js/vendor/swagger-ui-5.35.0.css">';
 const SWAGGER_JS = '<script src="/static/js/vendor/swagger-ui-bundle-5.35.0.js"></script>';
 const REDOC_JS = '<script src="/static/js/vendor/redoc-2.5.4.standalone.js"> </script>';
+const SWAGGER_INIT = '<script src="/static/js/pages/swagger-init.js"></script>';
 const FAVICON = '<link rel="shortcut icon" href="/static/pwa/icon-192.png">';
 
 const INDENT = '    ';
@@ -39,21 +40,7 @@ export function swaggerShell(testMode: boolean): string {
     line('</div>'),
     tag(SWAGGER_JS),
     line('<!-- `SwaggerUIBundle` is now available on the page -->'),
-    line('<script>'),
-    line('const ui = SwaggerUIBundle({'),
-    line("    url: '/openapi.json',"),
-    line('"dom_id": "#swagger-ui",'),
-    '"layout": "BaseLayout",',
-    '"deepLinking": true,',
-    '"showExtensions": true,',
-    '"showCommonExtensions": true,',
-    "oauth2RedirectUrl: window.location.origin + '/docs/oauth2-redirect',",
-    line('presets: ['),
-    line('    SwaggerUIBundle.presets.apis,'),
-    line('    SwaggerUIBundle.SwaggerUIStandalonePreset'),
-    line('    ],'),
-    line('})'),
-    line('</script>'),
+    tag(SWAGGER_INIT),
     line('</body>'),
     line('</html>'),
     INDENT,

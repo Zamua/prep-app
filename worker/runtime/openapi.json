@@ -2401,7 +2401,7 @@
     },
     "/offline": {
       "get": {
-        "description": "The offline companion app's shell (docs/OFFLINE.md section 3).\n\nA standalone client-rendered page: no base.html, no identity\nprovider JS, no external CDN or fonts. The page renders its real\ncontent from IndexedDB client-side via offline-app.js.\n\nThe ?build= echo is load-bearing for cache consistency: the SW\nfetches the shell as /offline?build=<its own token> so the\nstylesheet URL + importmap prefix rendered into the shell match\nthe cache keys the same install stores, even when a deploy lands\nbetween the /sw.js fetch and the precache. The query value is\nvalidated against the accepted token charset before being echoed;\nanything else falls back to the current build token and is never\nreflected.",
+        "description": "The offline companion app's shell (docs/OFFLINE.md section 3).\n\nA standalone client-rendered page: no base.html, no identity\nprovider JS, no external CDN or fonts. The page renders its real\ncontent from IndexedDB client-side via offline-app.js.\n\nThe ?build= echo is load-bearing for cache consistency: the SW\nfetches the shell as /offline?build=<its own token> so the\nstylesheet and script URLs rendered into the shell match\nthe cache keys the same install stores, even when a deploy lands\nbetween the /sw.js fetch and the precache. The query value is\nvalidated against the accepted token charset before being echoed;\nanything else falls back to the current build token and is never\nreflected.",
         "operationId": "offline_shell_offline_get",
         "parameters": [
           {

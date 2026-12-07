@@ -82,7 +82,7 @@ async function raise(event) {
 const ROOT_PATH = new URL(import.meta.url).pathname.replace(/\/static\/js\/.*$/, "");
 
 // The build token, when this module was loaded through the versioned
-// URL space (the importmap's "@/" prefix or the shell's importmap).
+// URL space (the entry module's versioned path).
 // Null when unversioned (dev direct loads); the owner record simply
 // records what we know.
 function buildToken() {
