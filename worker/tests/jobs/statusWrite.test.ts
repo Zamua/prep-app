@@ -85,7 +85,7 @@ describe('the notification rules', () => {
       [3, 'awaiting_feedback'],
     ]);
     expect(sent.length).toBe(1);
-    expect(JSON.parse(sent[0]!)).toMatchObject({ title: 'Prep — action required', body: 'Plan for capitals is ready to review.', url: `/plan/${JOB}` });
+    expect(JSON.parse(sent[0]!)).toMatchObject({ title: 'Prep: action required', body: 'Plan for capitals is ready to review.', url: `/plan/${JOB}` });
     expect(repos.jobs.get(JOB)?.notified_action_at).not.toBeNull();
   });
 
@@ -95,7 +95,7 @@ describe('the notification rules', () => {
       [2, 'done'],
     ]);
     expect(sent.length).toBe(1);
-    expect(JSON.parse(sent[0]!)).toMatchObject({ title: 'Prep — done', body: 'Plan for capitals is done.' });
+    expect(JSON.parse(sent[0]!)).toMatchObject({ title: 'Prep: done', body: 'Plan for capitals is done.' });
     expect(repos.jobs.get(JOB)?.terminal_at).not.toBeNull();
   });
 
@@ -107,7 +107,7 @@ describe('the notification rules', () => {
       [4, 'done'],
     ]);
     expect(sent.length).toBe(1);
-    expect(JSON.parse(sent[0]!)['title']).toBe('Prep — action required');
+    expect(JSON.parse(sent[0]!)['title']).toBe('Prep: action required');
     expect(repos.jobs.get(JOB)?.notified_terminal_at).toBeNull();
     expect(repos.jobs.get(JOB)?.terminal_at).not.toBeNull();
   });
@@ -162,7 +162,7 @@ describe('the trivia and grading wording', () => {
     sent.length = 0;
     await deliverJobStatus(deps(), write({ jobId: 'grade-x-q1-1', transition: 1, status: 'grading', kind: 'grading' }));
     await deliverJobStatus(deps(), write({ jobId: 'grade-x-q1-1', transition: 2, status: 'done', kind: 'grading' }));
-    expect(JSON.parse(sent.at(-1)!)['body']).toBe('Grading is done — capitals.');
+    expect(JSON.parse(sent.at(-1)!)['body']).toBe('Grading is done: capitals.');
   });
 });
 

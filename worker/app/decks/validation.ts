@@ -34,7 +34,7 @@ export function validateDeckName(name: string): string {
       'Deck name must be 2-30 chars, lowercase, alphanumerics or hyphens, starting with a letter or digit.',
     );
   }
-  if (RESERVED_DECK_NAMES.has(n)) throw badRequest(`"${n}" is reserved — pick another name.`);
+  if (RESERVED_DECK_NAMES.has(n)) throw badRequest(`"${n}" is reserved. Pick another name.`);
   return n;
 }
 

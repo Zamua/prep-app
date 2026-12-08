@@ -421,7 +421,7 @@ function literalList(items) {
 // domain/grading/index.ts
 var UnsupportedQuestionType = class extends Error {
 };
-var IDK_FEEDBACK = "Marked as 'I don't know' — see again soon.";
+var IDK_FEEDBACK = "Marked as 'I don't know'. See again soon.";
 function answerText(question) {
   const a = question.answer;
   if (a == null || a === "") return "";

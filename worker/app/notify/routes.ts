@@ -99,7 +99,7 @@ export async function sendToUser(
 export async function sendTest(deps: NotifyDeps): Promise<ApiResult> {
   return json(
     await sendToUser(deps, {
-      title: 'Prep \u2014 test push',
+      title: 'Prep: test push',
       body: 'If you can read this, notifications are working on this device.',
       url: '/notify',
     }),

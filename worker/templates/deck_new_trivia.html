@@ -46,7 +46,7 @@
               placeholder="What should the deck quiz you on? Be specific: 'world capitals', 'Rust ownership rules', '1990s NBA finals MVPs'. The more focused, the better the questions."
               required>{{ topic_value }}</textarea>
     <span class="form-hint">
-      Free-form. Describes what this deck is for{% if agent_available %} — and the AI uses it to generate 25 short-answer questions per batch{% endif %}. URLs are fine.
+      Free-form. Describes what this deck is for{% if agent_available %}, and the AI uses it to generate 25 short-answer questions per batch{% endif %}. URLs are fine.
     </span>
   </label>
 
@@ -59,8 +59,8 @@
       Range {{ limits.trivia_interval.min }}–{{ limits.trivia_interval.max }} minutes.
     </span>
     <span class="form-hint">
-      Trivia notifications respect your <a href="{{ root }}/notify">quiet hours</a>
-      — set them once on the notifications settings page and they
+      Trivia notifications respect your <a href="{{ root }}/notify">quiet hours</a>.
+      Set them once on the notifications settings page and they
       apply across SRS + trivia.
     </span>
   </label>

@@ -30,8 +30,8 @@ export interface WakeReport {
   failed: string[];
 }
 
-export const DIGEST_TITLE = 'Prep — daily digest';
-export const WHEN_READY_TITLE = 'Prep — cards ready';
+export const DIGEST_TITLE = 'Prep: daily digest';
+export const WHEN_READY_TITLE = 'Prep: cards ready';
 export const DEFAULT_SESSION_SIZE = 3;
 /** The body a push service will accept; the rest is trimmed. */
 const BODY_LIMIT = 240;
@@ -139,7 +139,7 @@ export function digestBody(breakdown: readonly [string, number][], total: number
     .map(([name, n]) => `${n} in ${name}`)
     .join(', ');
   const extra = breakdown.length <= 3 ? '' : `, + ${breakdown.length - 3} more`;
-  return `${total} cards due — ${head}${extra}.`;
+  return `${total} cards due: ${head}${extra}.`;
 }
 
 async function whenReady(deps: WakeDeps, now: Date): Promise<void> {
@@ -208,7 +208,7 @@ async function pickBody(deps: WakeDeps, deckId: number, deckName: string, sessio
     const remaining = active.queue.length;
     const done = formatDone(active.done as DoneItem[]);
     const url = `/trivia/session/${deckName}?cards=${active.queue.join(',')}${done ? `&done=${done}` : ''}`;
-    return { body: `Pick up where you left off — ${remaining} card${remaining !== 1 ? 's' : ''} remaining`, url };
+    return { body: `Pick up where you left off: ${remaining} card${remaining !== 1 ? 's' : ''} remaining`, url };
   }
   const cards = trivia.pickSessionForDeck(deckId, { targetSize: sessionSize, freshTarget: Math.max(1, Math.floor(sessionSize / 2)) });
   if (!cards.length) return null;

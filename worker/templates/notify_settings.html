@@ -10,7 +10,7 @@
   <p class="eyebrow">Notifications</p>
   <h1 class="display">When prep&nbsp;<em>nudges</em>.</h1>
   <p class="lede">
-    Push notifications arrive even when prep isn't open — on iOS this
+    Push notifications arrive even when prep isn't open. On iOS this
     only works if you've installed the app to your home screen. Choose
     how often you'd like to be nudged; you can change this any time.
   </p>
@@ -20,9 +20,9 @@
   <details class="rubric-details">
     <summary>How notifications work</summary>
     <ul>
-      <li><strong>Daily digest</strong> — one notification per day at the hour you choose, summarizing what's due across all decks. Best if you want a single morning prompt.</li>
-      <li><strong>When ready</strong> — fires the first moment your due-pile crosses a threshold (default 3 cards), and won't re-fire for 4&nbsp;hours after, regardless of new arrivals. Best if your study windows are flexible.</li>
-      <li><strong>Off</strong> — no pushes. The app still works, you just open it on your own schedule.</li>
+      <li><strong>Daily digest</strong>: one notification per day at the hour you choose, summarizing what's due across all decks. Best if you want a single morning prompt.</li>
+      <li><strong>When ready</strong>: fires the first moment your due-pile crosses a threshold (default 3 cards), and won't re-fire for 4&nbsp;hours after, regardless of new arrivals. Best if your study windows are flexible.</li>
+      <li><strong>Off</strong>: no pushes. The app still works, you just open it on your own schedule.</li>
     </ul>
     <p class="muted">All modes respect a quiet-hours window so you don't get pinged overnight. Time-zone is auto-detected from this device.</p>
   </details>
@@ -90,7 +90,7 @@
       </label>
     </div>
     <p class="quiet-help">
-      Suppresses SRS "when ready" pings AND trivia notifications during these hours. Daily digest is exempt — it always fires at the time you picked.
+      Suppresses SRS "when ready" pings AND trivia notifications during these hours. Daily digest is exempt: it always fires at the time you picked.
       <br>
       <span class="quiet-tz">Times shown in <em id="tz-display">{{ prefs.tz }}</em> (auto-detected).</span>
     </p>
@@ -99,7 +99,7 @@
 
   <p class="notify-status" id="status" data-devices="{{ devices }}">
     {% if devices == 0 %}
-      No devices subscribed yet — enable below to get pushes on this device.
+      No devices subscribed yet. Enable below to get pushes on this device.
     {% else %}
       Subscribed on {{ devices }} device{{ '' if devices == 1 else 's' }}.
     {% endif %}
@@ -129,11 +129,11 @@
       </span>
       <span class="btn-async-state btn-async-success">
         {{ icon('check-circle', class_='icon icon-inline') }}
-        <span>Sent — check your home screen</span>
+        <span>Sent: check your home screen</span>
       </span>
       <span class="btn-async-state btn-async-error">
         {{ icon('warning-circle', class_='icon icon-inline') }}
-        <span>Couldn't send — try again</span>
+        <span>Couldn't send. Try again</span>
       </span>
     </button>
   </div>

@@ -33,12 +33,12 @@ remote MCP server:
 
 ## Tools exposed via MCP
 
-- \`prep_list_decks\` — list the caller's decks
-- \`prep_get_deck\` — deck metadata
-- \`prep_list_cards\` — every card in a deck
-- \`prep_export_deck_csv\` — deck contents as CSV text
-- \`prep_create_deck\` — create an empty deck
-- \`prep_import_csv\` — append CSV rows to a deck
+- \`prep_list_decks\`: list the caller's decks
+- \`prep_get_deck\`: deck metadata
+- \`prep_list_cards\`: every card in a deck
+- \`prep_export_deck_csv\`: deck contents as CSV text
+- \`prep_create_deck\`: create an empty deck
+- \`prep_import_csv\`: append CSV rows to a deck
 
 ## REST endpoints (v1)
 

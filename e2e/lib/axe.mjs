@@ -4,8 +4,7 @@ import {createRequire} from "node:module";
 
 const AXE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 
-// Off until the muted text color, which fails it on the light theme, changes.
-const OPTIONS = {resultTypes: ["violations"], rules: {"color-contrast": {enabled: false}}};
+const OPTIONS = {resultTypes: ["violations"]};
 
 export function auditor() {
   // One entry per rule and element, however many pages repeat it.

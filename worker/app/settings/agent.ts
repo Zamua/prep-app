@@ -12,14 +12,14 @@ import { PROVIDERS, providerInfo, RETIRED_PROVIDER, type ProviderInfo } from './
 export const AGENT_STATUS = {
   kind: 'unconfigured',
   logged_in: false,
-  reason: 'no CLAUDE_CODE_OAUTH_TOKEN — paste a `claude setup-token` value',
+  reason: 'no CLAUDE_CODE_OAUTH_TOKEN: paste a `claude setup-token` value',
 } as const;
 
 export const SUBSCRIPTION_RETIRED =
   'Claude subscription tokens are no longer accepted. Add a personal API key on this page instead (Anthropic, OpenAI, or OpenRouter).';
 
 export const MASTER_KEY_MISSING =
-  "BYOK isn't available on this deploy — the operator hasn't configured PREP_KEY_ENCRYPTION_SECRET. Ask whoever runs this instance to enable it.";
+  "BYOK isn't available on this deploy: the operator hasn't configured PREP_KEY_ENCRYPTION_SECRET. Ask whoever runs this instance to enable it.";
 
 /** `sk-ant-api03-…x9zT`. Shorter than that is a placeholder, never a
  * recognizable fragment. */
@@ -119,7 +119,7 @@ export async function byokConnect(
   if (!info.key_prefixes.some((p) => secret.startsWith(p))) {
     return render({
       byok_error:
-        `That doesn't look like a ${info.label} key — expected one starting with '${info.key_prefixes[0]}'. ` +
+        `That doesn't look like a ${info.label} key: expected one starting with '${info.key_prefixes[0]}'. ` +
         `Generate one at ${info.console_url} and paste the output here.`,
       problem: 'invalid',
     });

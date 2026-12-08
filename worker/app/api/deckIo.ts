@@ -199,7 +199,7 @@ export function csvToDeck(
     } catch (e) {
       // A failed row is reported and the import continues; one bad row
       // must not cost the user the other several hundred.
-      errors.push(`row ${i}: write failed \u2014 ${e instanceof Error ? e.message : String(e)}`);
+      errors.push(`row ${i}: write failed: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 

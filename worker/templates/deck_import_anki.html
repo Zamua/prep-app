@@ -9,10 +9,10 @@
   <p class="eyebrow">Import an Anki deck</p>
   <h1 class="display">Drop your <em>.apkg</em> in.</h1>
   <p class="lede">
-    Each note becomes a card — front field for the prompt, back fields
+    Each note becomes a card: front field for the prompt, back fields
     joined for the answer. HTML markup is stripped; media and cloze
     deletions are skipped in this version (the count surfaces below).
-    Card scheduling history isn't imported — new cards start fresh
+    Card scheduling history isn't imported: new cards start fresh
     with prep's scheduler.
   </p>
 </section>
@@ -28,7 +28,7 @@
       <li><strong>{{ outcome.skipped_duplicates }}</strong> duplicate{{ '' if outcome.skipped_duplicates == 1 else 's' }} skipped (same prompt already in the deck).</li>
     {% endif %}
     {% if outcome.cloze_skipped %}
-      <li><strong>{{ outcome.cloze_skipped }}</strong> cloze deletion{{ '' if outcome.cloze_skipped == 1 else 's' }} skipped — those need Anki's full renderer.</li>
+      <li><strong>{{ outcome.cloze_skipped }}</strong> cloze deletion{{ '' if outcome.cloze_skipped == 1 else 's' }} skipped: those need Anki's full renderer.</li>
     {% endif %}
     {% if outcome.errors|length %}
       <li><strong>{{ outcome.errors|length }}</strong> note{{ '' if outcome.errors|length == 1 else 's' }} couldn't be imported:</li>

@@ -182,7 +182,7 @@ describe('prepdeckToDeck restores', () => {
     const outcome = prepdeckToDeck(c.repos, 'rebuilt', blob, zip);
     expect(outcome).toMatchObject({ inserted: 2, queue_rows_inserted: 2 });
     expect(outcome.errors).toEqual([
-      'trivia_queue.csv was missing — queue rebuilt from cards.csv order; per-card answered state was lost.',
+      'trivia_queue.csv was missing: queue rebuilt from cards.csv order; per-card answered state was lost.',
     ]);
   });
 

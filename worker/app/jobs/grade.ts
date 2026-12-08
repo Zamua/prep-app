@@ -14,7 +14,7 @@ import type { GradeAnswerInput } from '../ports.js';
 export type { GradeCard };
 
 export const NO_RUBRIC = '(no explicit rubric — judge against the model answer)';
-export const IDK_FEEDBACK = "Marked as 'I don't know' — see again soon.";
+export const IDK_FEEDBACK = "Marked as 'I don't know'. See again soon.";
 /** How much of the raw reply a non-JSON verdict quotes back to the user. */
 export const RAW_QUOTE_CHARS = 200;
 

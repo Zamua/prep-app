@@ -376,7 +376,7 @@ describe('the chat handoff', () => {
     const code = buildMessage({ deckName: 'py', q: { type: 'code', prompt: 'p', answer: 'return x' }, userAnswer: 'pass' });
     expect(code).toContain('```\npass\n```');
     const idk = buildMessage({ deckName: 'py', q: { type: 'short', prompt: 'p', answer: 'a' }, idk: true });
-    expect(idk).toContain("_(I don't know \u2014 skipped)_");
+    expect(idk).toContain("_(I don't know, skipped)_");
   });
 
   it('percent-encodes the whole message into every provider url', () => {

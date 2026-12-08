@@ -130,7 +130,7 @@ describe('the fanout', () => {
     const d = deps({ send: async () => 'fail' });
     d.repos.pushSubs.upsert('https://push.example.test/1', 'p', 'a');
     expect(await notify.sendTest(d)).toEqual({ json: { sent: 0, failed: 1, pruned: 0 }, status: 200 });
-    expect(d.repos.notify.listRecent()[0]).toMatchObject({ title: 'Prep \u2014 test push', url: '/notify', source: 'manual' });
+    expect(d.repos.notify.listRecent()[0]).toMatchObject({ title: 'Prep: test push', url: '/notify', source: 'manual' });
   });
 });
 

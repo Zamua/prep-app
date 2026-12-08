@@ -87,7 +87,7 @@ describe('SqlJsApkg', () => {
 
   it('refuses a zip with no collection inside, naming what it looked for', async () => {
     const blob = zip.write([{ name: 'media', bytes: enc.encode('{}') }]);
-    await expect(new SqlJsApkg().notes(blob)).rejects.toThrow('not a valid .apkg — no collection.anki2 / collection.anki21 inside');
+    await expect(new SqlJsApkg().notes(blob)).rejects.toThrow('not a valid .apkg: no collection.anki2 / collection.anki21 inside');
   });
 
   // A version-3 package leaves a note reading "Please update to the latest

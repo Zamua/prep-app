@@ -9,10 +9,10 @@ import type { UserRepos } from '../ports.js';
 export type RetentionPreset = readonly [value: number, label: string, blurb: string];
 
 export const RETENTION_PRESETS: readonly RetentionPreset[] = [
-  [0.8, '80% — Relaxed', 'Fewer reviews; more cards slip through.'],
-  [0.85, '85% — Mild', 'Slightly less frequent; light maintenance.'],
-  [0.9, "90% — Default", "Anki's default. Balances retention vs work."],
-  [0.95, '95% — Strict', 'Tighter recall, more frequent reviews.'],
+  [0.8, '80%: Relaxed', 'Fewer reviews; more cards slip through.'],
+  [0.85, '85%: Mild', 'Slightly less frequent; light maintenance.'],
+  [0.9, "90%: Default", "Anki's default. Balances retention vs work."],
+  [0.95, '95%: Strict', 'Tighter recall, more frequent reviews.'],
 ];
 
 /** A rate as a whole percent, for the bounds message. */

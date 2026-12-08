@@ -18,7 +18,7 @@ export interface GradeResult {
 
 export class UnsupportedQuestionType extends Error {}
 
-const IDK_FEEDBACK = "Marked as 'I don't know' — see again soon.";
+const IDK_FEEDBACK = "Marked as 'I don't know'. See again soon.";
 
 /** `question.get("answer") or ""`, with a non-text answer refused. */
 function answerText(question: Question): string {
