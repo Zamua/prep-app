@@ -1,5 +1,6 @@
 // One signed-in user's pass through the product: author, study, page,
 // suspend, export and re-import, notification settings. No AI is used.
+import {auditor} from "./lib/axe.mjs";
 import {expect, test} from "./lib/fixtures.mjs";
 
 const COPY = "e2e-roundtrip";
@@ -45,7 +46,7 @@ async function importFile(page, kind, deck, file) {
 }
 
 /** Answers every due card by its type; the order is the scheduler's. */
-async function study(page, deck) {
+async function study(page, deck, audit) {
   await page.goto(`/deck/${deck}`);
   await page.getByRole("button", {name: /Begin study session/}).click();
   const root = page.locator("[data-study-root]");
@@ -55,6 +56,7 @@ async function study(page, deck) {
     await expect(tag).toBeVisible();
     const type = await tag.textContent();
     seen.push(type);
+    await audit(page, `study ${type}`);
     if (type === "mcq" || type === "multi") {
       const right = HAND_MADE.find((c) => c.type === type).answer.split("\n");
       for (const choice of right) await root.locator("label.choice", {hasText: choice}).click();
@@ -71,13 +73,15 @@ async function study(page, deck) {
       await root.getByRole("button", {name: "I don't know"}).click();
       await expect(root.locator(".verdict-headline")).toHaveText("Not yet.");
     }
+    await audit(page, `answered ${type}`);
     await root.getByRole("button", {name: "Next card"}).click();
   }
   await expect(root.getByText("All caught up")).toBeVisible();
+  await audit(page, "caught up");
   expect(seen.sort()).toEqual(HAND_MADE.map((c) => c.type).sort());
 }
 
-async function pageThroughDeck(page, deck) {
+async function pageThroughDeck(page, deck, audit) {
   await page.goto(`/deck/${deck}`);
   const cards = page.locator(".qcards .qcard");
   for (let shown = PAGE_SIZE; shown < TOTAL; shown += PAGE_SIZE) {
@@ -86,6 +90,7 @@ async function pageThroughDeck(page, deck) {
   }
   await expect(cards).toHaveCount(TOTAL);
   await expect(page.locator(".qcards-more")).toHaveCount(0);
+  await audit(page, "deck, every page shown");
   const ids = await cards.evaluateAll((els) => els.map((el) => el.dataset.qid));
   expect(new Set(ids).size, "no card listed twice").toBe(TOTAL);
 }
@@ -115,6 +120,69 @@ async function apkgRoundTrip(page, deck, path) {
   await expect(page.locator(".deck-meta-hero")).toContainText(`${TOTAL} total cards`);
 }
 
+/** Every other page the signed-in user can open without AI. */
+async function auditPages(page, deck, audit) {
+  const paths = [
+    "/",
+    "/decks/new",
+    "/decks/new/srs",
+    "/decks/new/trivia",
+    "/decks/import-csv",
+    "/decks/import-anki",
+    "/decks/import-prepdeck",
+    `/deck/${deck}`,
+    `/deck/${deck}/question/new`,
+    `/deck/${deck}/export`,
+    `/deck/${deck}/split`,
+    `/deck/${deck}/edit-with-ai`,
+    "/settings/agent",
+    "/settings/srs",
+    "/settings/editor",
+    "/settings/api",
+    "/settings/account",
+    "/notify",
+    "/notify/log",
+  ];
+  for (const path of paths) {
+    await page.goto(path, {waitUntil: "networkidle"});
+    await audit(page, path.replace(deck, "<deck>"));
+  }
+  // Narrow screens drop the card actions' labels, leaving icons.
+  const desktop = page.viewportSize();
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto(`/deck/${deck}`, {waitUntil: "networkidle"});
+  await audit(page, "/deck/<deck>, narrow");
+  await page.setViewportSize(desktop);
+}
+
+/** The deck page's dialogs, each opened, checked and left by the keyboard. */
+async function auditDialogs(page, deck, audit) {
+  await page.goto(`/deck/${deck}`, {waitUntil: "networkidle"});
+  const card = page.locator(".qcards .qcard").first();
+  // "Improve" needs an AI key, which this account has none of.
+  const openers = {
+    "card preview": () => card.locator(".qcard-prompt").click(),
+    // The overflow menu's link lands here, and the page opens the dialog.
+    "delete deck": async () => {
+      await page.goto("/");
+      await page.goto(`/deck/${deck}#delete`);
+    },
+  };
+  for (const [name, open] of Object.entries(openers)) {
+    await open();
+    const dialog = page.locator("dialog[open]");
+    await expect(dialog).toBeVisible();
+    await audit(page, `${name} dialog`);
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press("Tab");
+      // Tabbing past the last control leaves the document, never into the page behind.
+      expect(await page.evaluate(() => document.activeElement === document.body || Boolean(document.activeElement.closest("dialog[open]"))), `focus stays in the ${name} dialog`).toBe(true);
+    }
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  }
+}
+
 async function saveNotifyPrefs(page) {
   await page.goto("/notify");
   await page.locator(".notify-mode-option", {hasText: "Daily digest"}).click();
@@ -128,22 +196,27 @@ async function saveNotifyPrefs(page) {
 }
 
 test("a signed-in user's pass through the app", async ({app: {page, problems}}, testInfo) => {
+  const {audit, report} = auditor();
   const deck = await test.step("create a deck with a card of each type", async () => {
     const slug = await createDeck(page);
     for (const card of HAND_MADE) await addCard(page, slug, card);
     return slug;
   });
-  await test.step("study the four cards", () => study(page, deck));
+  await test.step("study the four cards", () => study(page, deck, audit));
   await test.step("add enough cards to page", async () => {
     const rows = Array.from({length: BULK}, (_, i) => `short,What is ${i} plus ${i}?,${2 * i}`);
     const csv = {name: "bulk.csv", mimeType: "text/csv", buffer: Buffer.from(["type,prompt,answer", ...rows].join("\n"))};
     await importFile(page, "csv", deck, csv);
     await expect(page.getByText(new RegExp(`${BULK} cards? added`))).toBeVisible();
   });
-  await test.step("page through the deck", () => pageThroughDeck(page, deck));
+  await test.step("page through the deck", () => pageThroughDeck(page, deck, audit));
   await test.step("suspend a card", () => suspendNewest(page, deck));
   await test.step("export .apkg and import it again", () => apkgRoundTrip(page, deck, testInfo.outputPath("deck.apkg")));
   await test.step("save notification preferences", () => saveNotifyPrefs(page));
 
+  await test.step("check the other pages", () => auditPages(page, deck, audit));
+  await test.step("check the dialogs", () => auditDialogs(page, deck, audit));
+
+  expect.soft(report(), "accessibility findings").toEqual([]);
   expect(problems, "CSP violations, refused requests and page errors").toEqual([]);
 });

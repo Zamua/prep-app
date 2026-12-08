@@ -125,10 +125,10 @@
   transition: border-color 200ms ease;
   -webkit-tap-highlight-color: transparent;
 }
+.deck-type-card:focus-visible { outline: 2px solid var(--quill); outline-offset: 2px; }
 .deck-type-card:hover,
 .deck-type-card:focus-visible {
   border-color: var(--rule);
-  outline: none;
 }
 .deck-type-card-icon {
   width: 1.4rem; height: 1.4rem;

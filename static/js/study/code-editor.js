@@ -61,6 +61,8 @@ export async function mountCodeEditor(textarea, {rootPath, language, skeleton, i
         cm.basicSetup,
         langExtension(cm, language),
         cm.EditorView.lineWrapping,
+        // The editor takes the textarea's place, so it takes its name too.
+        cm.EditorView.contentAttributes.of({"aria-label": textarea.labels?.[0]?.textContent.trim() || "Your code"}),
         cm.EditorView.updateListener.of((u) => {
           if (!u.docChanged) return;
           // The textarea is the value the form submits and the draft

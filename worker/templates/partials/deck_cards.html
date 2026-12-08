@@ -4,10 +4,7 @@
       {% for q in questions %}
         <li class="qcard{% if q.suspended %} is-suspended{% endif %}"
             style="--i: {{ loop.index }}"
-            data-qid="{{ q.id }}"
-            tabindex="0"
-            role="button"
-            aria-label="Preview card {{ q.id|shown_number }}">
+            data-qid="{{ q.id }}">
           <header class="qcard-head">
             <span class="qcard-num">№ {{ q.id|shown_number }}</span>
             <span class="qcard-tags">
@@ -22,7 +19,7 @@
               <span class="tag tag-suspended">suspended</span>
             </span>
           </header>
-          <p class="qcard-prompt">{{ q.prompt|slice(0, 220) }}{% if q.prompt|length > 220 %}…{% endif %}</p>
+          <p class="qcard-prompt"><button type="button" class="qcard-open"><span class="visually-hidden">Preview card {{ q.id|shown_number }}: </span>{{ q.prompt|slice(0, 220) }}{% if q.prompt|length > 220 %}…{% endif %}</button></p>
 
           {# Pre-rendered full preview for the dialog. Lives in a <template>
              so it doesn't render inline; JS clones it into the dialog body

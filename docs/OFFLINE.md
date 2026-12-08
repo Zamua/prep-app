@@ -126,6 +126,13 @@ mint fresh credentials; see section 3, identity).
   "needs attention" list inside the offline app rather than silently
   dropped.
 
+The offline shell also flushes on reconnect, and unlike other pages it
+is not gated on `data-account`: it is one precached page for every
+session, so it cannot know whether anyone is signed in. With work
+queued it asks for the snapshot, which is how the flush learns whose
+session it is before sending anything. Signed out, that request is
+refused, nothing is sent and the queue stays.
+
 Sync also runs opportunistically in the background on every
 authenticated page load, so a user who never opens the offline app
 after a trip still syncs by just using prep normally.

@@ -221,6 +221,7 @@ export function studyCardView(card, {onAnswer, onIdk, onPause, onDraft, draft}) 
 
   const article = el("article", "study-card");
   const head = el("header", "study-head");
+  head.appendChild(el("h1", "visually-hidden", "Question"));
   head.appendChild(el("span", "tag tag-type tag-" + (card.type || "short"), card.type || "short"));
   if (card.topic) head.appendChild(el("span", "tag tag-topic", card.topic));
   article.appendChild(head);
@@ -496,7 +497,7 @@ export function caughtUpView(
   {onAdd, onBack, scope = "offline", nothingScheduled = null, backLabel = "Back to overview"}
 ) {
   const section = el("section", "empty-state");
-  const h = el("h2", "empty-headline", "All caught up ");
+  const h = el("h1", "empty-headline", "All caught up ");
   h.appendChild(el("em", null, scope));
   h.appendChild(document.createTextNode("."));
   section.appendChild(h);
