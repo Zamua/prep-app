@@ -655,10 +655,11 @@ secret but `sk_test_`, and any target serving a live publishable key. The
 user it creates is deleted in a `finally`, and each run first sweeps users a
 killed run left. Sign-in is a one-time ticket through ClerkJS with a testing
 token. Do not add retries: an intermittent failure here is a finding.
-Each run prints how many requests it made and stops past
-`E2E_REQUEST_BUDGET` (default 2000). Static files are fetched once per run:
-Playwright routing turns the HTTP cache off, which is what `e2e/lib/budget.mjs`
-makes up for. Keep any new context behind it.
+Each run prints how many requests it sent the target and stops past
+`E2E_REQUEST_BUDGET` (default 450, shared by the specs). Static files are
+fetched once per run: Playwright routing turns the HTTP cache off, which
+`e2e/lib/budget.mjs` makes up for. Meter any new context with it and block its
+service workers, whose requests it cannot see.
 
 `worker/build/` and `worker/dist/` are generated and never committed.
 Each step in `build.mjs` is a function so `tests/build.test.ts` can run

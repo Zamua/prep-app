@@ -1,6 +1,6 @@
 // A signed-in page on a disposable account, watched for the whole test.
 import {test as base, expect} from "@playwright/test";
-import {cacheStatic, meter} from "./budget.mjs";
+import {runBudget} from "./budget.mjs";
 import {ClerkBackend} from "./clerk.mjs";
 import {baseUrl, clerkFrontendHost, clerkSecret} from "./target.mjs";
 
@@ -79,11 +79,11 @@ export const test = base.extend({
     // A service worker's requests bypass routing, so none is installed.
     const context = await browser.newContext({baseURL: origin, serviceWorkers: "block", acceptDownloads: true});
     const {problems, timeline} = await watch(context, origin);
-    const requests = meter(context, origin);
     // Per origin, never `extraHTTPHeaders`: a custom header on Clerk's
     // requests would fail their CORS preflight.
     await context.route(`${origin}/**`, (route) => route.continue({headers: {...route.request().headers(), "x-activity-skip": "1"}}));
-    await cacheStatic(context, origin);
+    // After the header route: the budget sees a request first and passes it on.
+    const requests = await runBudget.meter(context, origin);
     const testingToken = await clerk.testingToken();
     await context.route(`https://${frontendHost}/v1/**`, (route) => {
       const url = new URL(route.request().url());
