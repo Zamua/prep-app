@@ -776,7 +776,7 @@
     }
   },
   "info": {
-    "description": "Self-hosted spaced-repetition flashcards.\n\nThis document covers the **public REST API** at `/api/v1/*` and the **MCP (Model Context Protocol) server** at `/mcp`. Both share the same bearer-token auth — mint a token at `/settings/api` and pass it as `Authorization: Bearer prep_pat_…`.\n\nSource: https://github.com/Zamua/prep-app — AI-agent manifest: [/llms.txt](/llms.txt)",
+    "description": "Self-hosted spaced-repetition flashcards.\n\nThis document covers the **public REST API** at `/api/v1/*` and the **MCP (Model Context Protocol) server** at `/mcp`. Both share the same bearer-token auth: mint a token at `/settings/api` and pass it as `Authorization: Bearer prep_pat_…`.\n\nSource: https://github.com/Zamua/prep-app\n\nAI-agent manifest: [/llms.txt](/llms.txt)",
     "title": "prep",
     "version": "1.0.0"
   },
@@ -784,7 +784,7 @@
   "paths": {
     "/": {
       "get": {
-        "description": "Home page.\n\nUnauthenticated visitors get the marketing landing page (sells\nthe product, points at sign-in). Authenticated users get the\ndashboard — their decks plus the last five active study sessions\nacross all decks (pinned-first ordering split into two groups).\n\nBranching on auth state at the SAME URL means link-sharing works\nnaturally — `prepcards.app` is the canonical entrypoint whether\nyou're a first-time visitor or a returning user.",
+        "description": "Home page.\n\nUnauthenticated visitors get the marketing landing page (sells\nthe product, points at sign-in). Authenticated users get the\ndashboard: their decks plus the last five active study sessions\nacross all decks (pinned-first ordering split into two groups).\n\nBranching on auth state at the SAME URL means link-sharing works\nnaturally: `prepcards.app` is the canonical entrypoint whether\nyou're a first-time visitor or a returning user.",
         "operationId": "index__get",
         "responses": {
           "200": {
@@ -803,7 +803,7 @@
     },
     "/_debug/auth": {
       "get": {
-        "description": "Diagnostic endpoint — does NOT touch the DB, just reports what\nthe active provider sees on this request. Useful when sign-in\ncompletes but the user is bounced back to the landing page —\nanswer is almost always 'cookie not present' or 'JWT verify\nfailed'.\n\nReturns JSON; safe to leave deployed (no secrets, only request\nmetadata about the caller's own session).",
+        "description": "Diagnostic endpoint: does NOT touch the DB, just reports what\nthe active provider sees on this request. Useful when sign-in\ncompletes but the user is bounced back to the landing page:\nanswer is almost always 'cookie not present' or 'JWT verify\nfailed'.\n\nReturns JSON; safe to leave deployed (no secrets, only request\nmetadata about the caller's own session).",
         "operationId": "debug_auth__debug_auth_get",
         "responses": {
           "200": {
@@ -820,7 +820,7 @@
     },
     "/api/active-workflows-badge": {
       "get": {
-        "description": "Render the htmx-polled badge fragment.\n\nOpportunistic cleanup of stale terminal rows happens here so the\nbadge never carries indefinite cruft. We do it on the read path\nrather than via a scheduler task — cheap single-DELETE-per-poll\nis fine at our scale and keeps the scheduling story simple.",
+        "description": "Render the htmx-polled badge fragment.\n\nOpportunistic cleanup of stale terminal rows happens here so the\nbadge never carries indefinite cruft. We do it on the read path\nrather than via a scheduler task: cheap single-DELETE-per-poll\nis fine at our scale and keeps the scheduling story simple.",
         "operationId": "active_workflows_badge_api_active_workflows_badge_get",
         "responses": {
           "200": {
@@ -1238,7 +1238,7 @@
     },
     "/api/v1/decks/{name}/import-csv": {
       "post": {
-        "description": "Append CSV rows to `name` (creates the deck if missing). The request body MUST be the raw CSV text (Content-Type: text/csv). Column shape matches the export — type, topic, prompt, answer, choices (newline-joined), rubric, skeleton, language, answer_regex, explanation.",
+        "description": "Append CSV rows to `name` (creates the deck if missing). The request body MUST be the raw CSV text (Content-Type: text/csv). Column shape matches the export: type, topic, prompt, answer, choices (newline-joined), rubric, skeleton, language, answer_regex, explanation.",
         "operationId": "api_deck_import_csv_api_v1_decks__name__import_csv_post",
         "parameters": [
           {
@@ -1340,7 +1340,7 @@
     },
     "/deck/{name}/delete": {
       "post": {
-        "description": "Delete a deck and (via FK CASCADE) all its questions/cards/\nreviews/sessions. Requires the user to type the deck label into\n`confirm` — either the display name (preferred, what the dialog\nshows) or the URL slug (legacy decks without a display label).\nEither string suffices so renamed decks don't lock the owner\nout of deletion if they typed the slug.",
+        "description": "Delete a deck and (via FK CASCADE) all its questions/cards/\nreviews/sessions. Requires the user to type the deck label into\n`confirm`: either the display name (preferred, what the dialog\nshows) or the URL slug (legacy decks without a display label).\nEither string suffices so renamed decks don't lock the owner\nout of deletion if they typed the slug.",
         "operationId": "deck_delete_deck__name__delete_post",
         "parameters": [
           {
@@ -1466,7 +1466,7 @@
     },
     "/deck/{name}/export": {
       "get": {
-        "description": "Dedicated export landing page. Hosts the three format options\n(prepdeck, CSV, Anki) with full explanations + one download button\nper format. The deck overflow menu links here instead of carrying\nthree flat actions that don't fit the popover.\n\nThe page's JS triggers the Web Share API (with file) for iOS PWAs,\nfalling back to a regular download elsewhere — see\nstatic/js/modules/deck-export.js.",
+        "description": "Dedicated export landing page. Hosts the three format options\n(prepdeck, CSV, Anki) with full explanations + one download button\nper format. The deck overflow menu links here instead of carrying\nthree flat actions that don't fit the popover.\n\nThe page's JS triggers the Web Share API (with file) for iOS PWAs,\nfalling back to a regular download elsewhere; see\nstatic/js/modules/deck-export.js.",
         "operationId": "deck_export_hub_deck__name__export_get",
         "parameters": [
           {
@@ -1506,7 +1506,7 @@
     },
     "/deck/{name}/notifications": {
       "post": {
-        "description": "Per-deck notification toggle. SRS decks honor it via the\ndigest count (paused decks subtract from the user's due_total\n+ drop out of the digest body). Trivia decks honor it via the\nper-deck scheduler skip. Pausing also abandons any in-progress\nsessions on the deck — see service.set_notifications_enabled.\n404 if the deck doesn't belong to the user.",
+        "description": "Per-deck notification toggle. SRS decks honor it via the\ndigest count (paused decks subtract from the user's due_total\n+ drop out of the digest body). Trivia decks honor it via the\nper-deck scheduler skip. Pausing also abandons any in-progress\nsessions on the deck; see service.set_notifications_enabled.\n404 if the deck doesn't belong to the user.",
         "operationId": "deck_toggle_notifications_deck__name__notifications_post",
         "parameters": [
           {
@@ -1679,7 +1679,7 @@
     },
     "/deck/{name}/rename": {
       "post": {
-        "description": "Update the deck's display label. The URL slug `name` stays put\nso existing bookmarks / shared links / open MCP sessions keep\nworking — only the human-facing label changes.",
+        "description": "Update the deck's display label. The URL slug `name` stays put\nso existing bookmarks / shared links / open MCP sessions keep\nworking; only the human-facing label changes.",
         "operationId": "deck_rename_deck__name__rename_post",
         "parameters": [
           {
@@ -1853,7 +1853,7 @@
     },
     "/deck/{name}/topic": {
       "post": {
-        "description": "Update the trivia deck's topic prompt. Subsequent batch\ngenerations (scheduler refill OR explicit Generate) will use the\nupdated text. Existing cards are not touched. Trivia-only —\nSRS decks have a different edit surface.",
+        "description": "Update the trivia deck's topic prompt. Subsequent batch\ngenerations (scheduler refill OR explicit Generate) will use the\nupdated text. Existing cards are not touched. Trivia-only;\nSRS decks have a different edit surface.",
         "operationId": "deck_update_topic_deck__name__topic_post",
         "parameters": [
           {
@@ -1901,7 +1901,7 @@
     },
     "/deck/{name}/transform": {
       "post": {
-        "description": "Deck-level free-text transform — returns a Plan and waits on\napply/reject signal before writing. The user is redirected to the\ntransform polling page where they can review the proposed changes.",
+        "description": "Deck-level free-text transform: returns a Plan and waits on\napply/reject signal before writing. The user is redirected to the\ntransform polling page where they can review the proposed changes.",
         "operationId": "deck_transform_deck__name__transform_post",
         "parameters": [
           {
@@ -2038,7 +2038,7 @@
         "summary": "Decks Import Prepdeck Form"
       },
       "post": {
-        "description": "Multipart-form upload: a `.prepdeck` zip + a deck name. Restores\na deck with full FSRS state, review log, and (for trivia decks)\nqueue state. Refuses if the target deck name already exists — the\nsemantics are 'restore deck,' not 'append cards.'",
+        "description": "Multipart-form upload: a `.prepdeck` zip + a deck name. Restores\na deck with full FSRS state, review log, and (for trivia decks)\nqueue state. Refuses if the target deck name already exists: the\nsemantics are 'restore deck,' not 'append cards.'",
         "operationId": "decks_import_prepdeck_submit_decks_import_prepdeck_post",
         "responses": {
           "200": {
@@ -2057,7 +2057,7 @@
     },
     "/decks/new": {
       "get": {
-        "description": "Step 1 of deck creation — pick which kind. Each option leads\nto its own type-specific form (`/decks/new/srs` or\n`/decks/new/trivia`). Keeps each form focused on the fields that\nflow actually needs, instead of one mega-form with a multi-action\nsubmit row.",
+        "description": "Step 1 of deck creation: pick which kind. Each option leads\nto its own type-specific form (`/decks/new/srs` or\n`/decks/new/trivia`). Keeps each form focused on the fields that\nflow actually needs, instead of one mega-form with a multi-action\nsubmit row.",
         "operationId": "deck_new_chooser_decks_new_get",
         "responses": {
           "200": {
@@ -2112,7 +2112,7 @@
     },
     "/decks/new/trivia": {
       "get": {
-        "description": "Step 2 (trivia): name + topic + interval. Single submit\nbutton — there's no empty/plan branch here.",
+        "description": "Step 2 (trivia): name + topic + interval. Single submit\nbutton; there's no empty/plan branch here.",
         "operationId": "deck_new_trivia_form_decks_new_trivia_get",
         "responses": {
           "200": {
@@ -2232,7 +2232,7 @@
     },
     "/mcp": {
       "post": {
-        "description": "Single endpoint speaking JSON-RPC 2.0 over HTTP — the Model Context Protocol's streamable-HTTP transport. Supported methods: `initialize`, `tools/list`, `tools/call`, `notifications/initialized`. The tool catalog mirrors the REST API: list_decks, get_deck, list_cards, export_deck_csv, create_deck, import_csv.",
+        "description": "Single endpoint speaking JSON-RPC 2.0 over HTTP: the Model Context Protocol's streamable-HTTP transport. Supported methods: `initialize`, `tools/list`, `tools/call`, `notifications/initialized`. The tool catalog mirrors the REST API: list_decks, get_deck, list_cards, export_deck_csv, create_deck, import_csv.",
         "operationId": "mcp_endpoint_mcp_post",
         "parameters": [
           {
@@ -2298,7 +2298,7 @@
     },
     "/notify/log": {
       "get": {
-        "description": "Render the recent notification history. Marks all currently\nunseen entries as seen on render — opening the page IS the\n\"I saw these\" gesture.",
+        "description": "Render the recent notification history. Marks all currently\nunseen entries as seen on render: opening the page IS the\n\"I saw these\" gesture.",
         "operationId": "notification_log_notify_log_get",
         "responses": {
           "200": {
@@ -2368,7 +2368,7 @@
     },
     "/notify/unsubscribe": {
       "post": {
-        "description": "Remove a single device's push subscription. Endpoint is the\nnatural key — same endpoint can only belong to one user.",
+        "description": "Remove a single device's push subscription. Endpoint is the\nnatural key; same endpoint can only belong to one user.",
         "operationId": "notify_unsubscribe_notify_unsubscribe_post",
         "responses": {
           "200": {
@@ -2446,7 +2446,7 @@
     },
     "/plan/{wid}": {
       "get": {
-        "description": "Plan polling page — renders the live planner UI while the\nworkflow is alive. If the query handler is gone (workflow ended),\nfall back to the deck page since there's nothing to poll.",
+        "description": "Plan polling page: renders the live planner UI while the\nworkflow is alive. If the query handler is gone (workflow ended),\nfall back to the deck page since there's nothing to poll.",
         "operationId": "plan_view_plan__wid__get",
         "parameters": [
           {
@@ -2572,7 +2572,7 @@
     },
     "/plan/{wid}/fragment": {
       "get": {
-        "description": "htmx polling endpoint — returns just the #plan-progress fragment.\nThe partial embeds hx-trigger only for non-terminal states; once the\nworkflow hits awaiting_feedback / done / rejected / failed / gone,\nthe trigger is omitted and htmx stops polling. Server-driven loop\nlifecycle — no JS state machine.",
+        "description": "htmx polling endpoint: returns just the #plan-progress fragment.\nThe partial embeds hx-trigger only for non-terminal states; once the\nworkflow hits awaiting_feedback / done / rejected / failed / gone,\nthe trigger is omitted and htmx stops polling. Server-driven loop\nlifecycle, no JS state machine.",
         "operationId": "plan_fragment_plan__wid__fragment_get",
         "parameters": [
           {
@@ -2688,7 +2688,7 @@
     },
     "/question/{qid}/edit": {
       "get": {
-        "description": "Manual edit form. Always available regardless of agent —\ncounterpart to the AI Improve button.",
+        "description": "Manual edit form. Always available regardless of agent:\ncounterpart to the AI Improve button.",
         "operationId": "question_edit_form_question__qid__edit_get",
         "parameters": [
           {
@@ -2765,7 +2765,7 @@
     },
     "/question/{qid}/improve": {
       "post": {
-        "description": "Per-card free-text rewrite via the AI agent. Auto-applies on\ncompletion (card-scope transforms don't have an apply/reject\nreview step — that's reserved for deck-wide changes).",
+        "description": "Per-card free-text rewrite via the AI agent. Auto-applies on\ncompletion (card-scope transforms don't have an apply/reject\nreview step; that's reserved for deck-wide changes).",
         "operationId": "question_improve_question__qid__improve_post",
         "parameters": [
           {
@@ -2813,7 +2813,7 @@
     },
     "/question/{qid}/suspend": {
       "post": {
-        "description": "Toggle a question into the suspended state — it stops appearing\nin study sessions but stays in the deck. Redirects back to the\ndeck page so the toggle in the UI can update inline.",
+        "description": "Toggle a question into the suspended state: it stops appearing\nin study sessions but stays in the deck. Redirects back to the\ndeck page so the toggle in the UI can update inline.",
         "operationId": "question_suspend_question__qid__suspend_post",
         "parameters": [
           {
@@ -2851,7 +2851,7 @@
     },
     "/question/{qid}/unsuspend": {
       "post": {
-        "description": "Inverse of suspend — re-include the question in study sessions.",
+        "description": "Inverse of suspend: re-include the question in study sessions.",
         "operationId": "question_unsuspend_question__qid__unsuspend_post",
         "parameters": [
           {
@@ -3021,7 +3021,7 @@
     },
     "/session/{sid}/snooze": {
       "post": {
-        "description": "Hide a session from the index Continue strip until a duration\npasses. Driven by the bottom-sheet picker in the session-card\noverflow menu; accepts either a `preset` (1h / tonight / tomorrow\n/ 1d / 1w / wake / …) OR a `custom` integer + `unit`.\n\nSession row stays status='active' — list_recent filters by\nsnoozed_until so it just doesn't surface until the timestamp is\nin the past. `preset=wake` clears the snooze (immediate wake) —\nused by the adjust sheet on already-snoozed sessions.",
+        "description": "Hide a session from the index Continue strip until a duration\npasses. Driven by the bottom-sheet picker in the session-card\noverflow menu; accepts either a `preset` (1h / tonight / tomorrow\n/ 1d / 1w / wake / …) OR a `custom` integer + `unit`.\n\nSession row stays status='active'; list_recent filters by\nsnoozed_until so it just doesn't surface until the timestamp is\nin the past. `preset=wake` clears the snooze (immediate wake),\nused by the adjust sheet on already-snoozed sessions.",
         "operationId": "session_snooze_session__sid__snooze_post",
         "parameters": [
           {
@@ -3077,7 +3077,7 @@
     },
     "/settings/account/delete": {
       "post": {
-        "description": "Delete the caller's Clerk user. Webhook cascades the DB wipe.\n\nRequires the user to type their own login (the value the chip\nshows on every page) into the `confirm` field — same defense the\nGithub \"delete repo\" prompt uses, prevents a stray click from\nnuking an account.",
+        "description": "Delete the caller's Clerk user. Webhook cascades the DB wipe.\n\nRequires the user to type their own login (the value the chip\nshows on every page) into the `confirm` field, same defense the\nGithub \"delete repo\" prompt uses, prevents a stray click from\nnuking an account.",
         "operationId": "account_settings_delete_settings_account_delete_post",
         "requestBody": {
           "content": {
@@ -3253,7 +3253,7 @@
     },
     "/settings/agent/connect": {
       "post": {
-        "description": "Persist a `claude setup-token` value to prep-data + activate it\nin-process. Post-SDK migration: no HTTP round-trip to a separate\ncontainer — token storage is fully prep-side.\n\nHARD-GATED to non-clerk deploys. A clerk-mode deploy is multi-user;\na single deploy-wide token would fund every signup's AI usage from\nthe operator's Anthropic credit pool. Per-user subscription tokens\nare tracked separately as task #326.",
+        "description": "Persist a `claude setup-token` value to prep-data + activate it\nin-process. Post-SDK migration: no HTTP round-trip to a separate\ncontainer; token storage is fully prep-side.\n\nHARD-GATED to non-clerk deploys. A clerk-mode deploy is multi-user;\na single deploy-wide token would fund every signup's AI usage from\nthe operator's Anthropic credit pool. Per-user subscription tokens\nare tracked separately as task #326.",
         "operationId": "settings_agent_connect_settings_agent_connect_post",
         "responses": {
           "200": {
@@ -3272,7 +3272,7 @@
     },
     "/settings/agent/disconnect": {
       "post": {
-        "description": "Delete the persisted token + clear the process env. Idempotent\n— calling on an already-disconnected instance is a no-op.",
+        "description": "Delete the persisted token + clear the process env. Idempotent:\ncalling on an already-disconnected instance is a no-op.",
         "operationId": "settings_agent_disconnect_settings_agent_disconnect_post",
         "responses": {
           "200": {
@@ -3399,7 +3399,7 @@
     },
     "/sign-in": {
       "get": {
-        "description": "Redirect to whatever sign-in URL the active provider exposes.\nClerk: hosted accounts UI. Tailscale: 404 — auth happens at the\nproxy layer, there's no in-app sign-in flow.",
+        "description": "Redirect to whatever sign-in URL the active provider exposes.\nClerk: hosted accounts UI. Tailscale: 404; auth happens at the\nproxy layer, there's no in-app sign-in flow.",
         "operationId": "sign_in_sign_in_get",
         "responses": {
           "200": {
@@ -3416,7 +3416,7 @@
     },
     "/sign-out": {
       "get": {
-        "description": "Sign the user out.\n\nClerk: ClerkJS owns session revocation (it has to clear cookies\nacross the apex + Clerk's frontend host, and broadcast to other\ntabs). The hosted `/sign-out` URL on the account portal isn't a\nreal page on Clerk's current account-portal config — navigating\nthere returns 403/404 — so we render a small interstitial that\ncalls `Clerk.signOut()` from JS and then redirects home.\n\nOther providers (Tailscale: no concept of sign-out; FakeProvider:\nexplicit URL): keep the legacy redirect-to-provider behavior.\n\nThe anonymous cookie goes too. Provider sign-out leaves it\nuntouched, so the browser would resolve straight back into the\npre-signup anonymous account: on a shared machine that hands the\nnext person the first person's decks, and it makes \"Forget this\ndevice\" the only real way to leave.",
+        "description": "Sign the user out.\n\nClerk: ClerkJS owns session revocation (it has to clear cookies\nacross the apex + Clerk's frontend host, and broadcast to other\ntabs). The hosted `/sign-out` URL on the account portal isn't a\nreal page on Clerk's current account-portal config: navigating\nthere returns 403/404, so we render a small interstitial that\ncalls `Clerk.signOut()` from JS and then redirects home.\n\nOther providers (Tailscale: no concept of sign-out; FakeProvider:\nexplicit URL): keep the legacy redirect-to-provider behavior.\n\nThe anonymous cookie goes too. Provider sign-out leaves it\nuntouched, so the browser would resolve straight back into the\npre-signup anonymous account: on a shared machine that hands the\nnext person the first person's decks, and it makes \"Forget this\ndevice\" the only real way to leave.",
         "operationId": "sign_out_sign_out_get",
         "responses": {
           "200": {
@@ -3630,7 +3630,7 @@
     },
     "/transform/{wid}": {
       "get": {
-        "description": "Transform polling page — shows live progress while the workflow\nis alive, falls back to the awaited result on terminal completion\n(since the queryable handler is gone by then).",
+        "description": "Transform polling page: shows live progress while the workflow\nis alive, falls back to the awaited result on terminal completion\n(since the queryable handler is gone by then).",
         "operationId": "transform_view_transform__wid__get",
         "parameters": [
           {
@@ -3708,7 +3708,7 @@
     },
     "/transform/{wid}/fragment": {
       "get": {
-        "description": "htmx polling endpoint — returns just the #transform-progress\nfragment that swaps in place via hx-swap=outerHTML. The partial\nembeds its own hx-trigger ONLY when the workflow is still mid-flight,\nso when the server returns a terminal-state fragment the client\nstops polling automatically (no JS state machine, no separate\n/status call). Shares the same auth/ctx builder as transform_view.",
+        "description": "htmx polling endpoint: returns just the #transform-progress\nfragment that swaps in place via hx-swap=outerHTML. The partial\nembeds its own hx-trigger ONLY when the workflow is still mid-flight,\nso when the server returns a terminal-state fragment the client\nstops polling automatically (no JS state machine, no separate\n/status call). Shares the same auth/ctx builder as transform_view.",
         "operationId": "transform_fragment_transform__wid__fragment_get",
         "parameters": [
           {
@@ -3911,7 +3911,7 @@
     },
     "/trivia/decks/{deck_id}/mute": {
       "post": {
-        "description": "Mute push notifications for this trivia deck until the picked\nduration passes. Distinct from the permanent on/off toggle on the\ndeck page: mute is time-bounded and auto-expires; the toggle is\ndurable. Both gate the scheduler — a deck must be enabled AND\nnot muted to fire a push. Returns to /.",
+        "description": "Mute push notifications for this trivia deck until the picked\nduration passes. Distinct from the permanent on/off toggle on the\ndeck page: mute is time-bounded and auto-expires; the toggle is\ndurable. Both gate the scheduler; a deck must be enabled AND\nnot muted to fire a push. Returns to /.",
         "operationId": "trivia_deck_mute_trivia_decks__deck_id__mute_post",
         "parameters": [
           {
@@ -3949,7 +3949,7 @@
     },
     "/trivia/decks/{deck_id}/notifications": {
       "post": {
-        "description": "Flip the per-deck notification cycle on or off. Pausing also\nabandons any in-progress sessions on the deck — see\ndecks.service.set_notifications_enabled. 404 if the deck doesn't\nbelong to the user.\n\nhtmx-aware: HX-Request returns the notif-edit partial with the\nnew state baked in so the popover swaps in place. Otherwise a\nstandard 303 to the deck page (no-JS path).",
+        "description": "Flip the per-deck notification cycle on or off. Pausing also\nabandons any in-progress sessions on the deck; see\ndecks.service.set_notifications_enabled. 404 if the deck doesn't\nbelong to the user.\n\nhtmx-aware: HX-Request returns the notif-edit partial with the\nnew state baked in so the popover swaps in place. Otherwise a\nstandard 303 to the deck page (no-JS path).",
         "operationId": "trivia_toggle_notifications_trivia_decks__deck_id__notifications_post",
         "parameters": [
           {
@@ -4045,7 +4045,7 @@
     },
     "/trivia/decks/{deck_id}/unmute": {
       "post": {
-        "description": "Clear an active mute on this trivia deck. Idempotent — calling\non a non-muted deck is a no-op as long as the deck exists.",
+        "description": "Clear an active mute on this trivia deck. Idempotent: calling\non a non-muted deck is a no-op as long as the deck exists.",
         "operationId": "trivia_deck_unmute_trivia_decks__deck_id__unmute_post",
         "parameters": [
           {
@@ -4123,7 +4123,7 @@
     },
     "/trivia/gen/{wid}/fragment": {
       "get": {
-        "description": "htmx polling endpoint — returns just the #trivia-gen-progress\nfragment. The partial omits hx-trigger on terminal states (done /\nfailed) so polling stops without any client-side state.",
+        "description": "htmx polling endpoint: returns just the #trivia-gen-progress\nfragment. The partial omits hx-trigger on terminal states (done /\nfailed) so polling stops without any client-side state.",
         "operationId": "trivia_generating_fragment_trivia_gen__wid__fragment_get",
         "parameters": [
           {
@@ -4273,7 +4273,7 @@
     },
     "/trivia/session/{deck_name}/abandon": {
       "post": {
-        "description": "Abandon any active trivia mini-session for this (user, deck).\nUser-initiated discard from the index \"Continue trivia\" strip —\nthe same shape as /session/{sid}/abandon for SRS. Soft delete: row\nflips to status='abandoned' and falls out of `list_active`,\ncards already answered keep their verdict history. Redirects\nto home; the JS on the index intercepts to do an optimistic\nremove without the round-trip.",
+        "description": "Abandon any active trivia mini-session for this (user, deck).\nUser-initiated discard from the index \"Continue trivia\" strip,\nthe same shape as /session/{sid}/abandon for SRS. Soft delete: row\nflips to status='abandoned' and falls out of `list_active`,\ncards already answered keep their verdict history. Redirects\nto home; the JS on the index intercepts to do an optimistic\nremove without the round-trip.",
         "operationId": "trivia_session_abandon_trivia_session__deck_name__abandon_post",
         "parameters": [
           {
@@ -4311,7 +4311,7 @@
     },
     "/trivia/session/{deck_name}/answer": {
       "post": {
-        "description": "Grade the head card, mark_answered, render the result panel.\nAppends `<head><r|w>` to the `done` chain so the next-card link\n(and eventually the summary view) carries the verdict forward.\n\n`idk=1` is the \"I don't know\" submit — skip grading entirely and\nrecord as wrong. `formnovalidate` on the button bypasses the\nanswer field's `required`, so an empty input still POSTs.",
+        "description": "Grade the head card, mark_answered, render the result panel.\nAppends `<head><r|w>` to the `done` chain so the next-card link\n(and eventually the summary view) carries the verdict forward.\n\n`idk=1` is the \"I don't know\" submit: skip grading entirely and\nrecord as wrong. `formnovalidate` on the button bypasses the\nanswer field's `required`, so an empty input still POSTs.",
         "operationId": "trivia_session_answer_trivia_session__deck_name__answer_post",
         "parameters": [
           {
@@ -4360,7 +4360,7 @@
     },
     "/trivia/session/{deck_name}/override": {
       "post": {
-        "description": "Session variant of the manual verdict override. In addition to\nflipping the recorded verdict, mutates the `done` chain so the\nnext-card link + the summary view see the corrected verdict for\nthis question — same shape as session_regrade.",
+        "description": "Session variant of the manual verdict override. In addition to\nflipping the recorded verdict, mutates the `done` chain so the\nnext-card link + the summary view see the corrected verdict for\nthis question, same shape as session_regrade.",
         "operationId": "trivia_session_override_trivia_session__deck_name__override_post",
         "parameters": [
           {
@@ -4460,7 +4460,7 @@
     },
     "/trivia/session/{deck_name}/snooze": {
       "post": {
-        "description": "Snooze the active trivia mini-session for (user, deck) — hides\nit from the \"Continue trivia\" strip until the picked duration\npasses. Mirrors /session/{sid}/snooze for SRS. Same bottom-sheet\nform shape (preset OR custom + unit). `preset=wake` clears the\nsnooze (immediate wake) — used by the adjust sheet on already-\nsnoozed sessions. Status stays 'active' throughout; the list\nqueries filter by snoozed_until.",
+        "description": "Snooze the active trivia mini-session for (user, deck): hides\nit from the \"Continue trivia\" strip until the picked duration\npasses. Mirrors /session/{sid}/snooze for SRS. Same bottom-sheet\nform shape (preset OR custom + unit). `preset=wake` clears the\nsnooze (immediate wake), used by the adjust sheet on already-\nsnoozed sessions. Status stays 'active' throughout; the list\nqueries filter by snoozed_until.",
         "operationId": "trivia_session_snooze_trivia_session__deck_name__snooze_post",
         "parameters": [
           {
@@ -4587,7 +4587,7 @@
     },
     "/trivia/{question_id}/override": {
       "post": {
-        "description": "Manual verdict override — flip the queue's last verdict to RIGHT\nwithout consulting the AI. For when the grader was too harsh and\nthe user is sure their answer was correct.\n\nDistinct from regrade (which asks the AI to re-evaluate). Override\njust sets correct=True. We don't auto-extend the answer_regex —\na one-off \"I was right\" tap shouldn't permanently relax grading\nfor that card. Users who want a permanent rule can edit the\nquestion's regex via the card-edit form.",
+        "description": "Manual verdict override: flip the queue's last verdict to RIGHT\nwithout consulting the AI. For when the grader was too harsh and\nthe user is sure their answer was correct.\n\nDistinct from regrade (which asks the AI to re-evaluate). Override\njust sets correct=True. We don't auto-extend the answer_regex;\na one-off \"I was right\" tap shouldn't permanently relax grading\nfor that card. Users who want a permanent rule can edit the\nquestion's regex via the card-edit form.",
         "operationId": "trivia_override_trivia__question_id__override_post",
         "parameters": [
           {
@@ -4636,7 +4636,7 @@
     },
     "/trivia/{question_id}/regrade": {
       "post": {
-        "description": "Force the AI grader to re-evaluate the user's answer for a\nstandalone (non-session) trivia card. Updates the recorded verdict\nif it flips and re-renders the result panel. The card isn't\nre-rotated — `set_last_correctness` only touches the verdict\ncolumn.",
+        "description": "Force the AI grader to re-evaluate the user's answer for a\nstandalone (non-session) trivia card. Updates the recorded verdict\nif it flips and re-renders the result panel. The card isn't\nre-rotated: `set_last_correctness` only touches the verdict\ncolumn.",
         "operationId": "trivia_regrade_trivia__question_id__regrade_post",
         "parameters": [
           {

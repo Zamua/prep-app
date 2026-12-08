@@ -118,8 +118,8 @@ Return a JSON object describing the new state of THIS card. Shape:
     "rubric": "...",
     "skeleton": "...",          // optional starter code for code questions
     "language": "...",          // optional, only for code (go|java|python|...)
-    "explanation": "...",       // trivia only — 2-4 sentence "deep dive"
-    "answer_regex": "..."       // trivia only — case-insensitive fullmatch
+    "explanation": "...",       // trivia only: 2-4 sentence "deep dive"
+    "answer_regex": "..."       // trivia only: case-insensitive fullmatch
   }],
   "notes": "<one short sentence summarizing what changed>"
 }
@@ -157,7 +157,7 @@ Return a JSON object describing the changes to apply. Only include cards that ac
 \`\`\`
 
 Field guidance:
-- explanation + answer_regex are TRIVIA-only (the cards in the input JSON will only have them set if this is a trivia deck). They surface as a "Deep dive" disclosure (explanation, 2-4 sentences) and the first-pass grader regex (answer_regex, case-insensitive fullmatch). If you change a card's prompt/answer, ALSO update explanation + answer_regex to stay in sync — a stale regex matching the old answer will silently mis-grade.
+- explanation + answer_regex are TRIVIA-only (the cards in the input JSON will only have them set if this is a trivia deck). They surface as a "Deep dive" disclosure (explanation, 2-4 sentences) and the first-pass grader regex (answer_regex, case-insensitive fullmatch). If you change a card's prompt/answer, ALSO update explanation + answer_regex to stay in sync; a stale regex matching the old answer will silently mis-grade.
 - For srs cards, leave explanation and answer_regex empty.
 - Preserve fields the user's request didn't ask to change.
 
@@ -176,13 +176,13 @@ ${goJson(decks)}
 ${userPrompt}
 
 You can:
-- Edit cards (modifications) — change prompt/answer/explanation/etc on any existing card.
-- Add cards (additions) — each addition specifies dest_deck (the destination deck name; existing OR a name you propose in new_decks).
-- Delete cards (deletions) — by question_id.
-- Create new decks (new_decks) — name + deck_type ("srs" or "trivia") + topic + interval_minutes (trivia only; default 30).
-- Move cards between decks (card_moves) — each move references question_id + dest_deck (name).
-- Rename existing decks (deck_renames) — by deck_id + new_name.
-- Delete decks (deck_deletions) — by deck_id; cascades through the deck's cards.
+- Edit cards (modifications): change prompt/answer/explanation/etc on any existing card.
+- Add cards (additions): each addition specifies dest_deck (the destination deck name; existing OR a name you propose in new_decks).
+- Delete cards (deletions): by question_id.
+- Create new decks (new_decks): name + deck_type ("srs" or "trivia") + topic + interval_minutes (trivia only; default 30).
+- Move cards between decks (card_moves): each move references question_id + dest_deck (name).
+- Rename existing decks (deck_renames): by deck_id + new_name.
+- Delete decks (deck_deletions): by deck_id; cascades through the deck's cards.
 
 Do ONLY what the user's request implies. If the request is "fix typos across all decks", return modifications, no new_decks/moves. If the request is "split deck X into Y and Z", return new_decks for Y/Z and card_moves placing each existing card in its new home; NO modifications unless the user also asked for content edits.
 

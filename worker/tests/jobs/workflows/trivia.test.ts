@@ -118,7 +118,7 @@ describe('the insert step', () => {
 
 describe('the trivia prompt and parser', () => {
   it('says so when the deck is empty', () => {
-    expect(buildTriviaPrompt(25, 'topic', [])).toContain('(none yet — this is the first batch)');
+    expect(buildTriviaPrompt(25, 'topic', [])).toContain('(none yet: this is the first batch)');
   });
 
   it('reads the array out of a fenced block and refuses output without one', () => {

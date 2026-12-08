@@ -140,7 +140,7 @@ describe('PlanGenerate: the gate', () => {
     // The second plan call is the refine prompt, carrying the prior outline
     // and the words the user typed, which is the whole point of the round.
     expect(h.agent.prompts[1]).toContain('Refine the card plan for deck "capitals"');
-    expect(h.agent.prompts[1]).toContain('1. [short] alpha — about alpha');
+    expect(h.agent.prompts[1]).toContain('1. [short] alpha: about alpha');
     expect(h.agent.prompts[1]).toContain('The user wants this changed:\nfewer cards please');
 
     await h.signal(ID, 'accept');
