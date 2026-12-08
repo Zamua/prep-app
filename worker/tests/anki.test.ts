@@ -180,7 +180,7 @@ describe('ankiNotesToDeck', () => {
     };
     const outcome = ankiNotesToDeck(c.repos, 'd', [note(1, 'A', 'a'), note(2, 'B', 'b')]);
     expect(outcome).toMatchObject({ deck_id: deckId, inserted: 1 });
-    expect(outcome.errors).toEqual(['note 1: write failed — disk on fire']);
+    expect(outcome.errors).toEqual(['note 1: write failed: disk on fire']);
   });
 });
 

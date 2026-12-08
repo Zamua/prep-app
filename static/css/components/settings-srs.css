@@ -33,6 +33,10 @@
   border-color: var(--quill);
   background: color-mix(in srgb, var(--quill) 14%, var(--tint));
 }
+.retention-preset.is-active .retention-preset-blurb,
+.retention-preset:has(input:checked) .retention-preset-blurb {
+  color: var(--ink-soft);
+}
 .retention-preset input {
   /* Hidden — the card itself is the click target. Still focusable
    * via tab for keyboard a11y; outline lands on the card via

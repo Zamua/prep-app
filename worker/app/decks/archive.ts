@@ -180,7 +180,7 @@ export function prepdeckToDeck(
   if (repos.decks.findId(deckName) !== null) {
     return fail(
       deckName,
-      `deck ${literal(deckName)} already exists. Pick a fresh name — .prepdeck imports restore full state, which would merge awkwardly with existing cards.`,
+      `deck ${literal(deckName)} already exists. Pick a fresh name: .prepdeck imports restore full state, which would merge awkwardly with existing cards.`,
     );
   }
 
@@ -265,7 +265,7 @@ export function prepdeckToDeck(
         repos.trivia.appendCard(qid, deckId);
         queueRowsInserted++;
       }
-      errors.push('trivia_queue.csv was missing — queue rebuilt from cards.csv order; per-card answered state was lost.');
+      errors.push('trivia_queue.csv was missing: queue rebuilt from cards.csv order; per-card answered state was lost.');
     }
   }
 
@@ -378,7 +378,7 @@ function importCards(
     try {
       qid = repos.questions.add(deckId, question);
     } catch (e) {
-      errors.push(`cards.csv row ${i}: write failed — ${e instanceof Error ? e.message : String(e)}`);
+      errors.push(`cards.csv row ${i}: write failed: ${e instanceof Error ? e.message : String(e)}`);
       continue;
     }
     qidByKey.set(key, qid);
@@ -490,7 +490,7 @@ function importReviews(
       repos.reviews.importReview(qid, ts, result as ReviewResult, row['user_answer'] || '', row['grader_notes'] || '');
       inserted++;
     } catch (e) {
-      errors.push(`reviews.csv row ${i}: write failed — ${e instanceof Error ? e.message : String(e)}`);
+      errors.push(`reviews.csv row ${i}: write failed: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
   return inserted;
@@ -564,7 +564,7 @@ function importTriviaQueue(
       repos.trivia.importEntry(qid, Number(rawPos), { lastAnsweredAt: lastAnsweredAt ?? null, lastAnsweredCorrectly });
       inserted++;
     } catch (e) {
-      errors.push(`trivia_queue.csv row ${i}: write failed — ${e instanceof Error ? e.message : String(e)}`);
+      errors.push(`trivia_queue.csv row ${i}: write failed: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
   return inserted;

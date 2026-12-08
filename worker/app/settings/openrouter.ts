@@ -74,7 +74,7 @@ export async function openrouterCallback(subject: string, repos: UserRepos, req:
   if (!held) return refuse('That OpenRouter sign-in expired. Start the connection again.', 'invalid');
   if (held.subject !== subject) return refuse('That OpenRouter sign-in was started by another account. Start the connection again.', 'invalid');
   const verifier = held.verifier;
-  if (!deps.cipher) return refuse("BYOK isn't available on this deploy — the operator hasn't configured PREP_KEY_ENCRYPTION_SECRET.", 'unavailable');
+  if (!deps.cipher) return refuse("BYOK isn't available on this deploy: the operator hasn't configured PREP_KEY_ENCRYPTION_SECRET.", 'unavailable');
 
   let key: string;
   try {

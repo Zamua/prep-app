@@ -126,7 +126,7 @@ export async function deckNewTriviaCreate(repos: UserRepos, req: PageRequest, de
 
   if (topic.length > MAX_CONTEXT_PROMPT_CHARS) return rerender(`Topic is too long (${topic.length} chars; max ${MAX_CONTEXT_PROMPT_CHARS}).`);
   if (!topic) {
-    return rerender('Topic is required — it describes what the deck is about, and the AI uses it later if you configure one.');
+    return rerender('Topic is required: it describes what the deck is about, and the AI uses it later if you configure one.');
   }
   const interval = asInt(rawInterval);
   if (interval === null) return rerender('Notification interval must be an integer.');
@@ -209,7 +209,7 @@ export function deckDelete(repos: UserRepos, req: PageRequest): PageResult {
   const typed = (req.form.get('confirm') ?? '').trim();
   const expected = repos.decks.getMeta(id).display_name || name;
   // Either label works, so a renamed deck never locks its owner out.
-  if (typed !== expected && typed !== name) throw badRequest("deck name didn't match — delete not performed");
+  if (typed !== expected && typed !== name) throw badRequest("deck name didn't match: delete not performed");
   repos.decks.delete(name);
   return redirect('/');
 }

@@ -129,7 +129,7 @@
         {%- if _topic -%}
           {{ _topic|slice(0, 120) }}{% if _topic|length > 120 %}…{% endif %}
         {%- else -%}
-          <em>not set — the AI uses this to generate fresh batches</em>
+          <em>not set: the AI uses this to generate fresh batches</em>
         {%- endif -%}
       </span>
       {{ icon('pencil-simple-line', class_='icon icon-inline deck-topic-pencil') }}
@@ -139,7 +139,7 @@
           hx-post="{{ root }}/deck/{{ deck_name }}/topic"
           hx-swap="none"
           data-after-success="close-details">
-      <label class="form-label">Topic prompt — used to generate fresh batches of cards</label>
+      <label class="form-label">Topic prompt: used to generate fresh batches of cards</label>
       <textarea name="context_prompt" rows="6" maxlength="4000"
                 placeholder="e.g. distributed-systems consensus, focusing on quorum + leader election + linearizability"
                 required>{{ deck_meta.context_prompt or '' }}</textarea>
@@ -217,7 +217,7 @@
     <p class="empty-headline"><em>No cards yet.</em></p>
     <p class="empty-sub">
       {% if deck_type == 'trivia' and agent_available %}
-        Cards arrive on the next scheduler tick — the AI generates a fresh batch from the deck's topic prompt.
+        Cards arrive on the next scheduler tick. The AI generates a fresh batch from the deck's topic prompt.
       {% elif deck_type == 'trivia' %}
         Add a question by hand, or <a href="{{ root }}/settings/agent">add your own API key</a> to have batches generated from the deck's topic.
       {% elif agent_available %}

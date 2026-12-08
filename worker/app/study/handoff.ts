@@ -65,7 +65,7 @@ export function buildMessage(opts: {
   }
 
   if (idk) {
-    parts.push("\n**My answer:** _(I don't know \u2014 skipped)_");
+    parts.push("\n**My answer:** _(I don't know, skipped)_");
   } else if (userAnswer && !isChoiceType(qtype)) {
     parts.push('\n**My answer:**');
     if (qtype === 'code') {

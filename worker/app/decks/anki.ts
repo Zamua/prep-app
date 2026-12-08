@@ -129,7 +129,7 @@ export function ankiNotesToDeck(
       existing.add(prompt);
       inserted++;
     } catch (e) {
-      errors.push(`note ${note.id}: write failed — ${e instanceof Error ? e.message : String(e)}`);
+      errors.push(`note ${note.id}: write failed: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 

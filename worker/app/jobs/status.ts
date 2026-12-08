@@ -82,7 +82,7 @@ export async function deliverJobStatus(deps: NotifyDeps, write: JobStatusWrite):
   await sendToUser(deps, { title: push.title, body: push.body, url: push.url, source: 'workflow', tag: push.tag });
 }
 
-const TITLE = { action: 'Prep — action required', terminal: 'Prep — done' } as const;
+const TITLE = { action: 'Prep: action required', terminal: 'Prep: done' } as const;
 
 const labelOf = (w: ActiveWorkflow, kind: string): string => w.deck_name || kind.split('_').join(' ');
 
@@ -97,7 +97,7 @@ function terminalBody(w: ActiveWorkflow, kind: string, status: string): string {
   const label = labelOf(w, kind);
   if (status === 'failed' || status === 'FAILED') return `${kind.split('_').join(' ')} on ${label} failed.`;
   if (kind === 'trivia_gen') return `Trivia for ${label} is ready.`;
-  if (kind === 'grading') return `Grading is done — ${label}.`;
+  if (kind === 'grading') return `Grading is done: ${label}.`;
   if (kind === 'plan') return `Plan for ${label} is done.`;
   return `Transform on ${label} is done.`;
 }

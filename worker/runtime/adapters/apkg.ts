@@ -134,14 +134,14 @@ function collectionOf(blob: Uint8Array, opts: { maxEntryBytes?: number; maxTotal
   const version = packageVersion(byName.get(META_NAME));
   if (version !== null && version >= UNREADABLE_PACKAGE_VERSION) {
     throw new NotAnApkg(
-      `this .apkg is Anki package version ${version}, which stores its collection compressed — re-export it from Anki with "Support older Anki versions" turned on`,
+      `this .apkg is Anki package version ${version}, which stores its collection compressed. Re-export it from Anki with "Support older Anki versions" turned on`,
     );
   }
   for (const name of COLLECTION_NAMES) {
     const found = byName.get(name);
     if (found) return found;
   }
-  throw new NotAnApkg('not a valid .apkg — no collection.anki2 / collection.anki21 inside');
+  throw new NotAnApkg('not a valid .apkg: no collection.anki2 / collection.anki21 inside');
 }
 
 export class SqlJsApkg implements ApkgReader, ApkgWriter {

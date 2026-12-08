@@ -298,6 +298,8 @@ worker/templates/
 └── *.html         page templates
 ```
 
+- **No em dashes in copy.** `tests/copyDashes.test.ts` fails on one
+  outside a template comment.
 - **`with context` is required** when a macro references a global such
   as `root`. Imported macros are sandboxed by default.
 - **Partial vs macro**: `include` for static chrome, `import` when the

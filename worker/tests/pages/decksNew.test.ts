@@ -102,7 +102,7 @@ describe('POST /decks/new/trivia', () => {
   });
 
   it.each([
-    [{ name: 'Quiz', topic: '' }, 'Topic is required — it describes what the deck is about, and the AI uses it later if you configure one.'],
+    [{ name: 'Quiz', topic: '' }, 'Topic is required: it describes what the deck is about, and the AI uses it later if you configure one.'],
     [{ name: 'Quiz', topic: 'x'.repeat(8001) }, 'Topic is too long (8001 chars; max 8000).'],
     [{ name: 'Quiz', topic: 't', notification_interval_minutes: 'soon' }, 'Notification interval must be an integer.'],
     [{ name: 'Quiz', topic: 't', notification_interval_minutes: '0' }, 'Notification interval must be 1–720 minutes.'],

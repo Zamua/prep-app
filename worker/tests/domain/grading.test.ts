@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { GradingError, UnsupportedQuestionType, grade, type GradeResult, type Question } from '../../domain/grading';
 
-const IDK = "Marked as 'I don't know' — see again soon.";
+const IDK = "Marked as 'I don't know'. See again soon.";
 
 const mcq = (answer: unknown = 'Lima'): Question => ({ type: 'mcq', prompt: 'Capital of Peru?', answer });
 const multi = (answer: unknown = '["Austria", "Poland"]'): Question => ({ type: 'multi', prompt: 'Which two?', answer });

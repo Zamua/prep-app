@@ -10,14 +10,14 @@
   --paper:    #faf3e3;
   --ink:       #1d1813;
   --ink-soft:  #443a30;
-  --ink-mute:  #8a7a66;
+  --ink-mute:  #6e6151;
   --rule:      #d6c7ad;
   --hairline:  #e9ddc4;
   --tint:      #ebe0c5;
   --warm:      #f1e6cb;
 
   /* Functional accents — used sparingly */
-  --right:     #4f6f4a;       /* moss */
+  --right:     #445f40;       /* moss */
   --right-bg:  #dfe5cf;
   --wrong:     #a73e2a;       /* terracotta */
   --wrong-bg:  #efd9cc;
