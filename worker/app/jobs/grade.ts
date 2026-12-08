@@ -13,7 +13,7 @@ import type { GradeAnswerInput } from '../ports.js';
 
 export type { GradeCard };
 
-export const NO_RUBRIC = '(no explicit rubric — judge against the model answer)';
+export const NO_RUBRIC = '(no explicit rubric: judge against the model answer)';
 export const IDK_FEEDBACK = "Marked as 'I don't know'. See again soon.";
 /** How much of the raw reply a non-JSON verdict quotes back to the user. */
 export const RAW_QUOTE_CHARS = 200;
@@ -51,7 +51,7 @@ ${card.rubric || NO_RUBRIC}
 **User's answer:**
 ${userAnswer}
 
-Decide: is the user's answer substantively correct? Partial credit counts as wrong (we'll re-show it soon). For \`code\` questions, accept any correct approach — don't require the exact syntax of the model answer.
+Decide: is the user's answer substantively correct? Partial credit counts as wrong (we'll re-show it soon). For \`code\` questions, accept any correct approach; don't require the exact syntax of the model answer.
 
 Output a single JSON object (no prose, no fences) with:
 - "result": "right" or "wrong"

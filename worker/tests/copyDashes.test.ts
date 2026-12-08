@@ -7,6 +7,22 @@ import { TEMPLATES, walk } from "../scripts/build.mjs";
 const EM_DASH = new RegExp(`${String.fromCharCode(0x2014)}|&mdash;|&#8212;|&#x2014;|\\u2014`, "i");
 const COMMENT = /\{#[\s\S]*?#\}|<!--[\s\S]*?-->/g;
 
+// Text a client or a model reads. These files are held free of it altogether.
+const WORKER = join(__dirname, "..");
+const TEXT_SOURCES = [
+  "runtime/openapi.json",
+  ...["app/api", "app/instant", "app/jobs", "app/trivia"].flatMap((dir) => walk(join(WORKER, dir)).map((name: string) => `${dir}/${name}`)),
+];
+
+describe("API docs, MCP descriptions and prompts", () => {
+  it.each(TEXT_SOURCES)("%s has no em dash", (file) => {
+    const found = readFileSync(join(WORKER, file), "utf8")
+      .split("\n")
+      .flatMap((line, i) => (EM_DASH.test(line) ? [`${i + 1}: ${line.trim()}`] : []));
+    expect(found).toEqual([]);
+  });
+});
+
 describe("template copy", () => {
   it("has no em dash outside comments", () => {
     const found = walk(TEMPLATES)

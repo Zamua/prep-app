@@ -41,7 +41,7 @@ if the user's answer contradicts, is too vague, or is unrelated.
 
 REGEX UPDATE (only when verdict=right):
 Decide whether the user typed a LEGITIMATE ALTERNATIVE FORM of the
-expected answer that the regex should accept going forward — for
+expected answer that the regex should accept going forward, for
 example a synonym, abbreviation, equivalent number format, or
 common alias. Examples:
   expected "write-ahead log"   given "wal"            → update regex
@@ -49,7 +49,7 @@ common alias. Examples:
   expected "Isaac Newton"      given "Sir Newton"     → update regex
 
 Do NOT propose a regex update for orthographic typos or spelling
-errors — those are forgiven by the grader but should not pollute
+errors; those are forgiven by the grader but should not pollute
 the regex. Examples:
   expected "write-ahead log"   given "right-ahead log"   → NO update (typo)
   expected "Crash recovery"    given "crsh recovry"      → NO update (typo)

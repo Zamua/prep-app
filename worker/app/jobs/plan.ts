@@ -54,7 +54,7 @@ description supports within that limit. Don't pad.`;
 export function renderPriorPlan(items: readonly PlanItem[]): string {
   let out = '';
   items.forEach((it, i) => {
-    out += `${i + 1}. [${it.type ?? ''}] ${it.title} — ${truncate(it.brief, PRIOR_BRIEF_CHARS)}\n`;
+    out += `${i + 1}. [${it.type ?? ''}] ${it.title}: ${truncate(it.brief, PRIOR_BRIEF_CHARS)}\n`;
   });
   return out;
 }
@@ -80,7 +80,7 @@ Return a JSON array of cards. Each entry is an OBJECT with these fields:
   - "title":    a short label (3-8 words). What the card is about.
   - "brief":    1-2 sentences describing what the question will ask.
   - "type":     one of "code" | "mcq" | "multi" | "short". Pick the type
-                that matches the brief best — code for "implement X",
+                that matches the brief best: code for "implement X",
                 mcq/multi for fact recall, short for "explain Y".
   - "topic":    optional short tag for grouping (e.g. "concurrency",
                 "system design", "behavioral").
