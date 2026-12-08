@@ -148,6 +148,24 @@ describe('prepdeckToDeck restores', () => {
     ]);
   });
 
+  it('a trivia card the queue section does not list, queued after the ones it does', () => {
+    const c = cell();
+    const deck = c.repos.decks.createTrivia('src', { topic: 't', intervalMinutes: 30 });
+    const add = (prompt: string) => c.repos.questions.add(deck, { type: 'short', prompt, answer: 'a' });
+    add('first unlisted');
+    c.repos.trivia.importEntry(add('listed'), 5, { lastAnsweredAt: '2026-03-13T10:00:00+00:00', lastAnsweredCorrectly: 1 });
+    add('second unlisted');
+
+    const outcome = prepdeckToDeck(c.repos, 'copy', deckToPrepdeck(c.repos, deck, zip, '2026-03-14T15:00:00Z'), zip);
+
+    expect(outcome).toMatchObject({ inserted: 3, queue_rows_inserted: 3, errors: [] });
+    expect(c.repos.trivia.listQueueForDeck(outcome.deck_id!).map((e) => [e.prompt, e.last_answered_correctly])).toEqual([
+      ['listed', true],
+      ['first unlisted', null],
+      ['second unlisted', null],
+    ]);
+  });
+
   it('normalizes valid trivia timestamps and clears malformed ones', () => {
     const c = cell();
     const blob = archive({

@@ -256,17 +256,17 @@ export function prepdeckToDeck(
   let queueRowsInserted = 0;
   if (declaredType === 'trivia') {
     const queue = byName.get('trivia_queue.csv');
-    if (queue) {
-      queueRowsInserted = importTriviaQueue(repos, version, dec.decode(queue), qidByKey, errors, opts.rowCap);
-    } else {
-      // An archive written before the queue section: rebuild in cards.csv
-      // order so the deck is at least studyable, and say what was lost.
-      for (const qid of qidByKey.values()) {
-        repos.trivia.appendCard(qid);
-        queueRowsInserted++;
-      }
-      errors.push('trivia_queue.csv was missing: queue rebuilt from cards.csv order; per-card answered state was lost.');
+    const queued = queue ? importTriviaQueue(repos, version, dec.decode(queue), qidByKey, errors, opts.rowCap) : new Set<number>();
+    queueRowsInserted = queued.size;
+    // A trivia deck picks only from the queue, so a card the archive gave no
+    // row joins at the end, in cards.csv order.
+    for (const qid of qidByKey.values()) {
+      if (queued.has(qid)) continue;
+      repos.trivia.appendCard(qid);
+      queueRowsInserted++;
     }
+    // An archive written before the queue section.
+    if (!queue) errors.push('trivia_queue.csv was missing: queue rebuilt from cards.csv order; per-card answered state was lost.');
   }
 
   return {
@@ -503,7 +503,7 @@ function importTriviaQueue(
   qidByKey: Map<string, number>,
   errors: string[],
   rowCap: number | undefined,
-): number {
+): Set<number> {
   const { rows } = parseCsvRecords(csvText);
   const pos = (row: Record<string, string | null>): number => {
     const raw = (row['queue_position'] ?? '').trim() || '0';
@@ -515,7 +515,7 @@ function importTriviaQueue(
   // A queue row names a card, and the cards are capped, so the lowest
   // positions up to the same cap are every row that could resolve.
   const cap = rowCap ?? Infinity;
-  let inserted = 0;
+  const queued = new Set<number>();
   for (let index = 0; index < sorted.length; index++) {
     if (index >= cap) {
       errors.push(`trivia_queue.csv: ${rowCapMessage(cap)}`);
@@ -562,10 +562,10 @@ function importTriviaQueue(
     );
     try {
       repos.trivia.importEntry(qid, Number(rawPos), { lastAnsweredAt: lastAnsweredAt ?? null, lastAnsweredCorrectly });
-      inserted++;
+      queued.add(qid);
     } catch (e) {
       errors.push(`trivia_queue.csv row ${i}: write failed: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
-  return inserted;
+  return queued;
 }
