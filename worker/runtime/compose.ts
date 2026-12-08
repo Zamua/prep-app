@@ -158,8 +158,10 @@ export interface Composition {
   renderer: Renderer;
   buildToken: string;
   testMode: boolean;
-  /** False only on a test target replaying the corpus; see `periodicWork`. */
+  /** False on a parked deploy, and on a test target replaying the corpus. */
   periodicWork: boolean;
+  /** The app is paused: see runtime/parked.ts. */
+  parked: boolean;
   internalToken: string;
   authProvider: string;
   randoms: Randoms;
@@ -347,7 +349,7 @@ interface ModeDeps {
  * `PREP_TEST_NO_PERIODIC` stops the per-user alarm while a test target
  * replays the corpus: its pinned clock makes every schedule due at once, so
  * notifications would land in the middle of a recorded page. It is read here
- * alone, so no serving deploy can turn its own scheduler off.
+ * alone; a serving deploy stops its scheduler only by being parked.
  */
 function testPorts({ env }: ModeDeps): ModePorts {
   return {
@@ -407,11 +409,14 @@ export function compose(env: Env, warn: (msg: string) => void = console.warn): C
   const webhooks = webhookSecret ? new SvixVerifier(webhookSecret) : null;
   const modeDeps: ModeDeps = { env, webRandom, clerk, webhooksVerified: webhooks !== null, warn };
   const { reseed, ...mode } = testMode ? testPorts(modeDeps) : servingPorts(modeDeps);
+  const parked = env.PREP_PARKED === '1';
   let signerOnce: Promise<Signer | null> | null = null;
   const composition: Composition = {
     clock,
     wallClock: new SystemClock(),
     ...mode,
+    parked,
+    periodicWork: mode.periodicWork && !parked,
     signer: () => {
       signerOnce ??= resolveCookieSecret(env, warn).then((secret) => (secret ? new HmacSigner(secret) : null));
       return signerOnce;

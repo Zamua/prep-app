@@ -279,6 +279,8 @@ interface Started {
 }
 
 interface Harness {
+  /** What a redeploy with `PREP_PARKED` set or unset changes. */
+  park(on: boolean): void;
   clock: MutableClock;
   bus: AlarmBus;
   storage: FakeCellStorage;
@@ -378,6 +380,10 @@ function harness(opts: { at?: Date } = {}): Harness {
     tracesRefills,
     cell: () => cell,
     repos,
+    park: (on) => {
+      c.parked = on;
+      c.periodicWork = !on;
+    },
     logSources: () => repos().notify.listRecent(50).map((e) => e.source),
     prefs: () => repos().prefs.getNotificationPrefs(),
     setPrefs: (over) => repos().prefs.setNotificationPrefs({ ...repos().prefs.getNotificationPrefs(), ...over }),
@@ -433,6 +439,30 @@ function seedTrivia(h: Harness, opts: { cards?: number; interval?: number } = {}
 }
 
 describe('the user cell alarm', () => {
+  it('sends nothing while parked, and re-arms on the next activation once unparked', async () => {
+    const h = harness();
+    seedUser(h);
+    seedDue(h, 5);
+    h.setPrefs({ mode: 'when-ready', threshold: 1 });
+    await h.arm();
+    expect(h.storage.alarmAt).not.toBeNull();
+
+    h.park(true);
+    expect(await h.bus.settle()).toBe(1);
+    expect(h.pushes).toEqual([]);
+    expect(h.logSources()).toEqual([]);
+    expect(h.storage.alarmAt).toBeNull();
+    await h.arm();
+    await h.evict();
+    expect(h.storage.alarmAt).toBeNull();
+
+    h.park(false);
+    await h.arm();
+    expect(await h.bus.settle()).toBe(1);
+    expect(h.logSources()).toEqual(['srs-when-ready']);
+    expect(h.pushes).toHaveLength(1);
+  });
+
   it('arms nothing for a cell with nothing to schedule', async () => {
     const h = harness();
     seedUser(h);

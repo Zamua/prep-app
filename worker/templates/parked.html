@@ -1,0 +1,35 @@
+{# Standalone rather than extending base.html: a parked page loads no app
+   script and no sign-in. #}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f5efe6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1a1612" media="(prefers-color-scheme: dark)">
+  <meta name="robots" content="noindex">
+  <title>prep is paused</title>
+  <link rel="stylesheet" href="{{ root }}/static/css/v{{ build_token }}/fonts.css">
+  <link rel="stylesheet" href="{{ root }}/static/css/v{{ build_token }}/index.css">
+  <script src="{{ root }}/static/js/v{{ build_token }}/modules/view-transition-absorber.js"></script>
+</head>
+<body class="page-error" data-parked>
+  <header class="masthead-wrap">
+    <div class="masthead">
+      <span class="masthead-brand">
+        <span class="brand-mark">P</span>
+        <span class="brand-word">Prep&nbsp;·&nbsp;<em>a commonplace book</em></span>
+      </span>
+    </div>
+  </header>
+  <div class="paper">
+  <main class="folio">
+    <section class="error-block">
+      <h1 class="display">prep is paused.</h1>
+      <p class="lede">Your data is kept: decks, cards and review history.</p>
+      <p>The app, its API and its reminders are switched off for now.</p>
+    </section>
+  </main>
+  </div>
+</body>
+</html>

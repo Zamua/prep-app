@@ -10,21 +10,23 @@ const OLD = 'a'.repeat(40);
 const NEW = 'b'.repeat(40);
 
 /** Serves the old build for the first `stale` landing requests. */
-async function smoke(stale: number, waitSeconds: number): Promise<{ code: number; stderr: string; landings: number }> {
+async function smoke(stale: number, waitSeconds: number, opts: { served?: boolean; expect?: boolean } = {}): Promise<{ code: number; stderr: string; landings: number }> {
   let landings = 0;
   const server = createServer((req, res) => {
     const path = new URL(req.url!, 'http://x').pathname;
     if (path === '/healthz') return res.end('ok');
     if (path === '/manifest.json') return res.end(JSON.stringify({ short_name: 'prep', start_url: '/' }));
+    if (path === '/api/v1/decks' && opts.served) return res.writeHead(503).end(JSON.stringify({ detail: 'paused' }));
     if (path === '/openapi.json') return res.end(JSON.stringify({ openapi: '3.1.0', info: { title: 'prep' }, paths: { '/': {} } }));
     const build = ++landings > stale ? NEW : OLD;
-    return res.end(`<!doctype html><title>prep</title><link href="/static/css/v${build}/index.css">`);
+    const marker = opts.served ? '<body data-parked>' : '';
+    return res.end(`<!doctype html><title>prep</title><link href="/static/css/v${build}/index.css">${marker}`);
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
     return await new Promise((done) =>
-      execFile('sh', [SCRIPT, base, NEW], { env: { ...process.env, SMOKE_BUILD_WAIT_S: String(waitSeconds) } }, (error, _stdout, stderr) =>
+      execFile('sh', [SCRIPT, base, NEW], { env: { ...process.env, SMOKE_BUILD_WAIT_S: String(waitSeconds), SMOKE_PARKED: opts.expect ? '1' : '0' } }, (error, _stdout, stderr) =>
         done({ code: error ? Number(error.code) : 0, stderr, landings }),
       ),
     );
@@ -45,5 +47,20 @@ describe('smoke.sh build check', () => {
     expect(out.stderr).toContain(`expected build ${NEW}, page carries ${OLD} after 2s`);
     expect(out.stderr).toContain('body, first 20 lines:');
     expect(out.landings).toBeGreaterThan(1);
+  }, 20_000);
+});
+
+describe('smoke.sh parked check', () => {
+  it('passes a parked deploy when asked for one', async () => {
+    expect(await smoke(0, 2, { served: true, expect: true })).toMatchObject({ code: 0 });
+  }, 20_000);
+
+  it.each([
+    [true, false],
+    [false, true],
+  ])('fails when the deploy is parked=%s and parked=%s was expected', async (served, expected) => {
+    const out = await smoke(0, 1, { served, expect: expected });
+    expect(out.code).toBe(1);
+    expect(out.stderr).toContain('smoke FAILED: landing-parked');
   }, 20_000);
 });

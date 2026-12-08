@@ -43,6 +43,7 @@ import { servePublic } from './routes/openapi.js';
 import { serveMigrate } from './routes/migrate.js';
 import { serveMigrateDump } from './routes/migrateDump.js';
 import { serveTestHarness } from './routes/testHarness.js';
+import { serveParked } from './parked.js';
 
 export { UserCell } from './cells/UserCell.js';
 export { DirectoryCell } from './cells/DirectoryCell.js';
@@ -110,6 +111,9 @@ async function answer(request: Request, url: URL, env: Env, composed: (c: Compos
   composed(c);
   // Readiness composes: a misconfigured worker must not take traffic.
   if (url.pathname === '/readyz') return new Response('ok');
+  // Ahead of routing and the cookie hooks: a parked request reaches no cell
+  // and changes no cookie.
+  if (c.parked) return serveParked(request, url, env, c);
   let cookie: CookieVerdict = { kind: 'none' };
   try {
     // A refusal is the runtime declining the work, not the work failing:
