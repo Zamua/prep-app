@@ -139,14 +139,16 @@ export class SqlTriviaRepo implements TriviaRepo {
       const deckId = this.deckIdFor(questionId);
       if (deckId === null) return;
       const { position, keep } = this.nextPosition(deckId);
-      this.answers += this.db.run(
+      const answered = this.db.run(
         'UPDATE trivia_queue SET last_answered_at = ?, last_answered_correctly = ?, queue_position = ? WHERE question_id = ?',
         this.nowIso(),
         correct ? 1 : 0,
         position,
         questionId,
       );
-      keep();
+      this.answers += answered;
+      // A card with no queue row took no position, so there is none to keep.
+      if (answered > 0) keep();
       this.db.run('UPDATE decks SET notification_ignored_streak = 0 WHERE id = ?', deckId);
     });
   }

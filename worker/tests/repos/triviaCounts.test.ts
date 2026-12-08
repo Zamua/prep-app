@@ -63,6 +63,8 @@ function drive(seed: number): Cell {
       c.repos.trivia.markAnswered(q, pick([true, false]));
       expect(positionOf(c, q)).toBe(want);
     }],
+    // A card added over MCP has no queue row, and its page still takes an answer.
+    ['answer unqueued', () => c.repos.trivia.markAnswered(newQuestion(), true)],
     // An import under 'update' can move a row anywhere, down included.
     ['reposition', () => void c.storage.sql.exec('UPDATE trivia_queue SET queue_position = ? WHERE question_id = ?', pick([0, 1, 7, 3 * n]), pick(queued()))],
     ['regrade', () => c.repos.trivia.setLastCorrectness(pick(queued()), pick([true, false]))],
@@ -74,7 +76,7 @@ function drive(seed: number): Cell {
   const weighted = steps.flatMap((s) => (['append', 'import entry', 'answer'].includes(s[0]) ? [s, s, s] : [s]));
   for (let i = 0; i < 250; i++) {
     const [name, run] = pick(weighted);
-    if (name !== 'deck' && name !== 'append' && name !== 'import entry' && queued().length === 0) continue;
+    if (!['deck', 'append', 'import entry', 'answer unqueued'].includes(name) && queued().length === 0) continue;
     run();
     agree(c, `${seed}:${i} ${name}`);
   }
