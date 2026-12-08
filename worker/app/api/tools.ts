@@ -49,7 +49,7 @@ export const TOOLS: readonly McpTool[] = [
     "name": "prep_list_cards"
   },
   {
-    "description": "Render an entire deck as a CSV text body — the same format prep's /deck/<name>/export.csv route produces. Anki-friendly.",
+    "description": "Render an entire deck as a CSV text body: the same format prep's /deck/<name>/export.csv route produces. Anki-friendly.",
     "inputSchema": {
       "properties": {
         "name": {
@@ -104,7 +104,7 @@ export const TOOLS: readonly McpTool[] = [
     "name": "prep_import_csv"
   },
   {
-    "description": "Rename a deck. The new name must be unused (otherwise a tool error). All cards / reviews / sessions follow the rename via the FK chain — no data migration.",
+    "description": "Rename a deck. The new name must be unused (otherwise a tool error). All cards / reviews / sessions follow the rename via the FK chain; no data migration.",
     "inputSchema": {
       "properties": {
         "name": {
@@ -125,7 +125,7 @@ export const TOOLS: readonly McpTool[] = [
     "name": "prep_rename_deck"
   },
   {
-    "description": "Delete a deck and (via FK CASCADE) all its questions, cards, reviews, and study sessions. Irreversible — confirm before calling.",
+    "description": "Delete a deck and (via FK CASCADE) all its questions, cards, reviews, and study sessions. Irreversible: confirm before calling.",
     "inputSchema": {
       "properties": {
         "name": {
@@ -159,7 +159,7 @@ export const TOOLS: readonly McpTool[] = [
     "name": "prep_set_deck_pinned"
   },
   {
-    "description": "Set the AI-context prompt for a deck — used when prep generates new cards for this deck. Pass an empty string to clear.",
+    "description": "Set the AI-context prompt for a deck, used when prep generates new cards for this deck. Pass an empty string to clear.",
     "inputSchema": {
       "properties": {
         "context_prompt": {
@@ -255,7 +255,7 @@ export const TOOLS: readonly McpTool[] = [
     "name": "prep_add_card"
   },
   {
-    "description": "Replace a card's editable fields. Pass every field you want to keep — the existing values are NOT merged. Pull current values via prep_get_card first if you want a partial edit.",
+    "description": "Replace a card's editable fields. Pass every field you want to keep: the existing values are NOT merged. Pull current values via prep_get_card first if you want a partial edit.",
     "inputSchema": {
       "properties": {
         "answer": {
