@@ -28,7 +28,7 @@ export interface AlarmHost {
  * so a duplicate fire costs a read.
  */
 export async function fire(host: AlarmHost, repos: UserRepos): Promise<void> {
-  if (repos.tombstone.get()) {
+  if (host.c.parked || repos.tombstone.get()) {
     await host.storage.deleteAlarm();
     return;
   }

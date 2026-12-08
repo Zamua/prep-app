@@ -23,6 +23,7 @@ interface Harness {
   bus: AlarmBus;
   storage: FakeCellStorage;
   cell(): DirectoryCell;
+  unpark(): void;
   userStorage(id: string): FakeCellStorage;
   mint(id: string, lastSeen: string): Promise<void>;
   ids(): Promise<string[]>;
@@ -66,7 +67,7 @@ function harness(over: Partial<Env> = {}): Harness {
     PREP_INTERNAL_TOKEN: 'test-internal-token',
     ...over,
   };
-  composeWith(env, { clock });
+  const composition = composeWith(env, { clock });
 
   directory = new DirectoryCell(state, env);
   bus.register(storage, () => directory.alarm());
@@ -77,6 +78,10 @@ function harness(over: Partial<Env> = {}): Harness {
     bus,
     storage,
     cell: () => directory,
+    unpark: () => {
+      composition.parked = false;
+      composition.periodicWork = true;
+    },
     userStorage: (id) => userEntry(id).storage,
     mint: async (id, lastSeen) => {
       await directory.register(id, true, lastSeen);
@@ -116,6 +121,21 @@ describe('the directory alarm', () => {
     expect(h.storage.alarmAt).toBeNull();
     await h.cell().alarm();
     expect(await h.ids()).toEqual(['anon:a1']);
+  });
+
+  it('sweeps nothing while parked, and arms the sweep again once unparked', async () => {
+    const h = harness({ PREP_PARKED: '1' });
+    await h.mint('anon:a1', IDLE);
+    await settled();
+    expect(h.storage.alarmAt).toBeNull();
+    await h.cell().alarm();
+    expect(await h.ids()).toEqual(['anon:a1']);
+
+    h.unpark();
+    await h.evict();
+    expect(h.storage.alarmAt).not.toBeNull();
+    await h.bus.settle();
+    expect(await h.ids()).toEqual([]);
   });
 
   it('reaps the idle accounts on the first fire and comes back a day later', async () => {

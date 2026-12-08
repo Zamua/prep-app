@@ -696,6 +696,14 @@ seeded randomness, the `/_test/*` routes and the probe job graphs. The
 composition root refuses it on prod. Never set it on a deploy that
 serves real users.
 
+**`PREP_PARKED=1` pauses the app** (`runtime/parked.ts`). Page loads get
+`parked.html`, JSON callers a 503, and only static files, `/healthz`,
+`/readyz`, `/metrics`, `/csp-report` and the Clerk webhook still work, so no
+request but the webhook reaches a cell. User and directory alarms are dropped
+and re-arm on each cell's next activation; a job alarm holds its place and
+looks again daily. Nothing is deleted. `SMOKE_PARKED=1 scripts/smoke.sh`
+checks such a deploy.
+
 **The policy is enforced on every response.** A blocked script fails
 silently apart from a console line and a `csp-violation` log line, so a
 new third-party origin, inline script or eval-using library has to be

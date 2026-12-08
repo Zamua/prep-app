@@ -54,6 +54,9 @@ export interface Env extends InstantLimitEnv, ClerkVars, SecretVars, PublicServi
   PREP_TEST_MODE?: string;
   /** '1' silences the per-user alarm; honoured in test mode only. */
   PREP_TEST_NO_PERIODIC?: string;
+  /** `1` serves the parked page in place of the app and idles every alarm.
+   * Nothing is deleted; unsetting it brings the app back. */
+  PREP_PARKED?: string;
   PREP_FAKE_NOW?: string;
   PREP_BUILD_ID?: string;
   PREP_PLACEHOLDER_INDEX?: string;

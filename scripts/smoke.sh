@@ -1,11 +1,13 @@
 #!/bin/sh
 # The deployed public contract. A failure names the check, the URL, the
 # status and the start of the body, so a one-off can still be named after
-# the fact.
+# the fact. SMOKE_PARKED=1 checks a deploy with PREP_PARKED set instead; it
+# is never inferred, so a deploy parked by mistake fails.
 set -eu
 
 base=${1:?usage: scripts/smoke.sh https://host [expected-build-id]}
 expected=${2:-}
+parked=${SMOKE_PARKED:-0}
 base=${base%/}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
@@ -47,8 +49,9 @@ landing_url="$base/"
 if [ -n "$expected" ]; then
   landing_url="$base/?deploy-check=$expected"
 fi
-# Just after a deploy, one edge can still answer with the previous build while
-# others serve the new one, so a stale build is asked for again for a while.
+# Just after a deploy, one edge can still answer with the previous build (or,
+# when only PREP_PARKED changed, the previous state) while others serve the new
+# one, so a stale answer is asked for again for a while.
 build_wait=${SMOKE_BUILD_WAIT_S:-60}
 deadline=$(($(date +%s) + build_wait))
 pause=1
@@ -56,18 +59,33 @@ while :; do
   fetch landing "$landing_url" "$tmp/landing.html" -H 'Cache-Control: no-cache'
   grep -qF '<!doctype html>' "$tmp/landing.html" || fail landing "$landing_url" 200 "$tmp/landing.html" "no <!doctype html>"
   grep -qF '<title>' "$tmp/landing.html" || fail landing "$landing_url" 200 "$tmp/landing.html" "no <title>"
-  if [ -z "$expected" ] || grep -qF "$expected" "$tmp/landing.html"; then
-    break
-  fi
+  state=0
+  ! grep -qF 'data-parked' "$tmp/landing.html" || state=1
+  built=1
+  [ -z "$expected" ] || grep -qF "$expected" "$tmp/landing.html" || built=0
+  [ "$built$state" != "1$parked" ] || break
   served=$(grep -oE '[0-9a-f]{40}' "$tmp/landing.html" | head -n 1 || true)
   left=$((deadline - $(date +%s)))
-  [ "$left" -gt 0 ] || fail landing-build "$landing_url" 200 "$tmp/landing.html" "expected build $expected, page carries ${served:-no build id} after ${build_wait}s"
+  if [ "$left" -le 0 ]; then
+    [ "$built" = 1 ] || fail landing-build "$landing_url" 200 "$tmp/landing.html" "expected build $expected, page carries ${served:-no build id} after ${build_wait}s"
+    fail landing-parked "$landing_url" 200 "$tmp/landing.html" "expected parked=$parked, page is parked=$state after ${build_wait}s"
+  fi
   [ "$pause" -le "$left" ] || pause=$left
-  printf 'smoke: waiting for build %s, page carries %s\n' "$expected" "${served:-no build id}" >&2
+  printf 'smoke: waiting for build %s parked=%s, page carries %s parked=%s\n' "${expected:-any}" "$parked" "${served:-no build id}" "$state" >&2
   sleep "$pause"
   pause=$((pause * 2))
   [ "$pause" -le 10 ] || pause=10
 done
+
+if [ "$parked" = 1 ]; then
+  api="$base/api/v1/decks"
+  status=$(curl -sS --max-time 15 -H 'X-Activity-Skip: 1' -o "$tmp/api" -w '%{http_code}' "$api" 2>"$tmp/curl.err") ||
+    fail parked-api "$api" "${status:-000}" "$tmp/api" "$(tr '\n' ' ' <"$tmp/curl.err")"
+  [ "$status" = 503 ] || fail parked-api "$api" "$status" "$tmp/api" "expected 503"
+  grep -qF '"detail"' "$tmp/api" || fail parked-api "$api" "$status" "$tmp/api" "not the JSON refusal"
+  printf 'smoke passed (parked): %s\n' "$base"
+  exit 0
+fi
 
 fetch manifest "$base/manifest.json" "$tmp/manifest.json"
 python3 - "$tmp/manifest.json" 2>"$tmp/py.err" <<'PY' || fail manifest "$base/manifest.json" 200 "$tmp/manifest.json" "$(tail -n 1 "$tmp/py.err")"

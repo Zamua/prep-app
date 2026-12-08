@@ -38,6 +38,7 @@ import type { ImageRpc, WipeRpc } from './rpc.js';
 
 /** A wake is never asked for the past: a due-now alarm lands just after now. */
 const ALARM_FLOOR_MS = 1;
+const PARKED_RECHECK_MS = 86_400_000;
 /** Enough iterations to run one step and settle the bookkeeping around it. */
 const MAX_DRIVE_STEPS = 16;
 
@@ -180,6 +181,8 @@ export class JobCell extends DurableObject<Env> implements JobCellRpc, ImageRpc,
   }
 
   async alarm(): Promise<void> {
+    // A fired alarm is spent, so a parked job arms the next one itself.
+    if (this.c.parked) return this.ensureAlarm();
     await this.drive();
   }
 
@@ -588,7 +591,9 @@ export class JobCell extends DurableObject<Env> implements JobCellRpc, ImageRpc,
       if ((await this.storage.getAlarm()) !== null) await this.storage.deleteAlarm();
       return;
     }
-    const delay = Math.max(new Date(at).getTime() - this.now().getTime(), ALARM_FLOOR_MS);
+    // Parked, a job holds its place and looks again daily. That wake is what
+    // resumes it once unparked: a progress poll never reaches this cell.
+    const delay = this.c.parked ? PARKED_RECHECK_MS : Math.max(new Date(at).getTime() - this.now().getTime(), ALARM_FLOOR_MS);
     await this.storage.setAlarm(this.c.wallClock.now().getTime() + delay);
   }
 }

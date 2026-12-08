@@ -7,6 +7,7 @@ import type { StepGraph } from '../../domain/jobs/graph.js';
 import { DurabilityUnproven, MAX_DELIVERY_ATTEMPTS, MAX_REFUSALS } from '../../domain/jobs/refusal.js';
 import { isoUtc } from '../../domain/time.js';
 import { JobCell } from '../../runtime/cells/JobCell.js';
+import { compose } from '../../runtime/compose.js';
 import { fakeCellState } from '../fakes/sqlStorage.js';
 import { jobHarness, seedOwner, type JobHarness } from './harness.js';
 import { MutableClock, USER } from '../repos/setup.js';
@@ -130,6 +131,29 @@ let h: JobHarness;
 beforeEach(() => {
   h = jobHarness({ graphs: GRAPHS });
   seedOwner(h);
+});
+
+describe('parked', () => {
+  it('runs no step, looks again daily, and finishes once unparked', async () => {
+    const calls = register(h);
+    const c = compose(h.env);
+    const id = 'linear-demo-0123456789';
+    await h.jobCell(id).start({ id, kind: 'Linear', owner: USER, input: {}, urlPath: `/grade/${id}`, workflowType: 'grade', deckId: null, deckName: null, at: h.clock.now().toISOString() });
+
+    c.parked = true;
+    await h.tick(id);
+    await h.tick(id);
+    expect(calls).toEqual({ llm: [], write: [] });
+    expect(h.statusWrites).toEqual([]);
+    expect(h.jobStorage(id).alarmAt).toBe(h.clock.now().getTime() + 86_400_000);
+
+    c.parked = false;
+    await h.tick(id);
+    await h.settle();
+    expect(calls.llm).toHaveLength(1);
+    expect(calls.write).toHaveLength(1);
+    expect(h.ledger(id).job['terminal_status']).toBe('done');
+  });
 });
 
 describe('start', () => {
