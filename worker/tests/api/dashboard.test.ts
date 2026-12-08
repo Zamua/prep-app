@@ -14,7 +14,7 @@ describe('the overview payload', () => {
     c.repos.questions.add(a, { type: 'short', prompt: 'q', answer: 'a' });
     const trivia = c.repos.decks.createTrivia('quiz', { topic: 't', intervalMinutes: 30 });
     const qid = c.repos.questions.add(trivia, { type: 'short', prompt: 'tq', answer: 'ta' });
-    c.repos.trivia.appendCard(qid, trivia);
+    c.repos.trivia.appendCard(qid);
 
     const payload = overviewPayload(c.repos, c.repos.prefs.get());
     expect(payload['user']).toEqual({ display_name: 'Seed', is_anonymous: false });

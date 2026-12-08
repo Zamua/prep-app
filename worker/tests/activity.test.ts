@@ -108,7 +108,7 @@ describe('the user cell reports activity', () => {
       handler: ({ repos }) => {
         const deck = repos.decks.create('world-history');
         const qids = [1, 2].map((n) => repos.questions.add(deck, { type: 'short', prompt: `Question ${n}?`, answer: 'Rome' } as never));
-        for (const qid of qids) repos.trivia.appendCard(qid, deck);
+        for (const qid of qids) repos.trivia.appendCard(qid);
         return { json: { qids } };
       },
     },

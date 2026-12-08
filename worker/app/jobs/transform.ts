@@ -329,7 +329,7 @@ function applyAdditions(repos: UserRepos, plan: TransformPlan, input: TransformJ
     if (qid === null) {
       qid = repos.questions.add(destId, toNewQuestion(addition));
       repos.idempotency.recordQuestion(key, qid);
-      if (repos.decks.getType(destId) === 'trivia') repos.trivia.appendCard(qid, destId);
+      if (repos.decks.getType(destId) === 'trivia') repos.trivia.appendCard(qid);
     }
     result.added_ids.push(qid);
   });
@@ -346,7 +346,7 @@ function applyMoves(repos: UserRepos, plan: TransformPlan, names: Map<string, nu
     // A trivia deck's card must sit in its queue. The reverse (dropping the
     // queue row on a move into an SRS deck) has no repository method; the row
     // is left behind, and every queue read joins on the deck, so it is inert.
-    if (repos.decks.getType(destId) === 'trivia' && !queued) repos.trivia.appendCard(move.question_id, destId);
+    if (repos.decks.getType(destId) === 'trivia' && !queued) repos.trivia.appendCard(move.question_id);
     result.moved_card_ids.push(move.question_id);
   }
 }

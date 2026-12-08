@@ -195,7 +195,7 @@ export function csvToDeck(
       const qid = repos.questions.add(deckId, question);
       existing.add(prompt);
       inserted++;
-      if (declaredType === 'trivia') repos.trivia.appendCard(qid, deckId);
+      if (declaredType === 'trivia') repos.trivia.appendCard(qid);
     } catch (e) {
       // A failed row is reported and the import continues; one bad row
       // must not cost the user the other several hundred.

@@ -262,7 +262,7 @@ export function prepdeckToDeck(
       // An archive written before the queue section: rebuild in cards.csv
       // order so the deck is at least studyable, and say what was lost.
       for (const qid of qidByKey.values()) {
-        repos.trivia.appendCard(qid, deckId);
+        repos.trivia.appendCard(qid);
         queueRowsInserted++;
       }
       errors.push('trivia_queue.csv was missing: queue rebuilt from cards.csv order; per-card answered state was lost.');

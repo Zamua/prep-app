@@ -507,10 +507,9 @@ cards `DECK_PAGE_SIZE` at a time (by id, off the deck index) and appends the
 next ones from `/deck/<name>/cards`, so it never walks a whole deck. The
 offline snapshot is every SRS card by design.
 
-`deck_trivia_tail` holds where each trivia deck's queue ends, so appending
-and answering do not walk the deck. A row is exact or absent: triggers raise
-it, drop it when the row holding it leaves or moves down, and the next writer
-walks the deck once and keeps the answer.
+A trivia card appended or answered takes one past the highest
+`queue_position` in the cell, a single seek on `idx_trivia_queue_pos`.
+Positions only order cards within a deck, so they are not dense per deck.
 
 **Three counts are kept instead of counted**, and all are derived:
 

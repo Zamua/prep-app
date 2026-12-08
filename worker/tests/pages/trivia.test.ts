@@ -259,7 +259,7 @@ describe('the learned answer regex', () => {
     const c = cell();
     const deck = c.repos.decks.createTrivia('history', { topic: 'History', intervalMinutes: 60, displayName: 'History' });
     const qid = c.repos.questions.add(deck, { type: 'short', prompt: 'Where did William win in 1066?', answer: 'Battle of Hastings in England' });
-    c.repos.trivia.appendCard(qid, deck);
+    c.repos.trivia.appendCard(qid);
     const agent = new HeldAgent();
     const deps: TriviaDeps = { repos: c.repos, judge: modelJudge(agent), runner: NO_RUNNER, freeTierConfigured: false };
 

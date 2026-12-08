@@ -11,7 +11,7 @@ export class SplitRejected extends Error {}
 export function addQuestion(repos: Pick<UserRepos, 'decks' | 'questions' | 'trivia' | 'tx'>, deckId: number, q: NewQuestion): number {
   return repos.tx.sync(() => {
     const qid = repos.questions.add(deckId, q);
-    if (repos.decks.getType(deckId) === 'trivia') repos.trivia.appendCard(qid, deckId);
+    if (repos.decks.getType(deckId) === 'trivia') repos.trivia.appendCard(qid);
     return qid;
   });
 }

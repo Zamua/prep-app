@@ -66,25 +66,17 @@ export class SqlTriviaRepo implements TriviaRepo {
 
   // ---- queue -------------------------------------------------------------
 
-  /** One past the deck's highest queue position, which the caller is about to
-   * take. The kept tail answers; without one the deck is walked and the answer
-   * kept, so the triggers carry it from here. */
-  private nextPosition(deckId: number): { position: number; keep: () => void } {
-    const tail = this.db.first<{ position: number }>('SELECT position FROM deck_trivia_tail WHERE deck_id = ?', deckId);
-    if (tail) return { position: Number(tail.position) + 1, keep: () => {} };
-    const walked = this.db.first<{ m: number }>(
-      'SELECT COALESCE(MAX(tq.queue_position), 0) AS m FROM trivia_queue tq JOIN questions q ON q.id = tq.question_id WHERE q.deck_id = ?',
-      deckId,
-    );
-    const position = Number(walked?.m ?? 0) + 1;
-    return { position, keep: () => void this.db.run('INSERT OR IGNORE INTO deck_trivia_tail (deck_id, position) VALUES (?, ?)', deckId, position) };
+  /** One past the highest position in any deck: a single seek on the position
+   * index. Positions only order cards within a deck, so gaps do not matter. */
+  private nextPosition(): number {
+    const last = this.db.first<{ m: number }>('SELECT queue_position AS m FROM trivia_queue ORDER BY queue_position DESC LIMIT 1');
+    return Number(last?.m ?? 0) + 1;
   }
 
-  appendCard(questionId: number, deckId: number): TriviaQueueEntry {
+  appendCard(questionId: number): TriviaQueueEntry {
     return this.storage.transactionSync(() => {
-      const { position, keep } = this.nextPosition(deckId);
+      const position = this.nextPosition();
       this.db.run('INSERT INTO trivia_queue (question_id, queue_position) VALUES (?, ?)', questionId, position);
-      keep();
       return { question_id: questionId, queue_position: position, last_answered_at: null, last_answered_correctly: null };
     });
   }
@@ -138,17 +130,13 @@ export class SqlTriviaRepo implements TriviaRepo {
     this.storage.transactionSync(() => {
       const deckId = this.deckIdFor(questionId);
       if (deckId === null) return;
-      const { position, keep } = this.nextPosition(deckId);
-      const answered = this.db.run(
+      this.answers += this.db.run(
         'UPDATE trivia_queue SET last_answered_at = ?, last_answered_correctly = ?, queue_position = ? WHERE question_id = ?',
         this.nowIso(),
         correct ? 1 : 0,
-        position,
+        this.nextPosition(),
         questionId,
       );
-      this.answers += answered;
-      // A card with no queue row took no position, so there is none to keep.
-      if (answered > 0) keep();
       this.db.run('UPDATE decks SET notification_ignored_streak = 0 WHERE id = ?', deckId);
     });
   }

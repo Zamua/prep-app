@@ -427,7 +427,7 @@ function seedTrivia(h: Harness, opts: { cards?: number; interval?: number } = {}
   const deck = repos.decks.createTrivia('world-history', { topic: 'World history.', intervalMinutes: opts.interval ?? 30 });
   for (let i = 0; i < (opts.cards ?? 5); i++) {
     const qid = repos.questions.add(deck, { type: 'short', prompt: `trivia ${i}`, answer: 'a' });
-    repos.trivia.appendCard(qid, deck);
+    repos.trivia.appendCard(qid);
   }
   return deck;
 }
