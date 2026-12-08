@@ -79,10 +79,17 @@ done
 
 if [ "$parked" = 1 ]; then
   api="$base/api/v1/decks"
-  status=$(curl -sS --max-time 15 -H 'X-Activity-Skip: 1' -o "$tmp/api" -w '%{http_code}' "$api" 2>"$tmp/curl.err") ||
-    fail parked-api "$api" "${status:-000}" "$tmp/api" "$(tr '\n' ' ' <"$tmp/curl.err")"
-  [ "$status" = 503 ] || fail parked-api "$api" "$status" "$tmp/api" "expected 503"
-  grep -qF '"detail"' "$tmp/api" || fail parked-api "$api" "$status" "$tmp/api" "not the JSON refusal"
+  # Its own wait: the edge that answers this can lag the one that served the page.
+  deadline=$(($(date +%s) + build_wait))
+  while :; do
+    status=$(curl -sS --max-time 15 -H 'X-Activity-Skip: 1' -o "$tmp/api" -w '%{http_code}' "$api" 2>"$tmp/curl.err") ||
+      fail parked-api "$api" "${status:-000}" "$tmp/api" "$(tr '\n' ' ' <"$tmp/curl.err")"
+    if [ "$status" = 503 ] && grep -qF '"detail"' "$tmp/api"; then
+      break
+    fi
+    [ "$(date +%s)" -lt "$deadline" ] || fail parked-api "$api" "$status" "$tmp/api" "expected the JSON 503 after ${build_wait}s"
+    sleep 2
+  done
   printf 'smoke passed (parked): %s\n' "$base"
   exit 0
 fi

@@ -10,13 +10,17 @@ const OLD = 'a'.repeat(40);
 const NEW = 'b'.repeat(40);
 
 /** Serves the old build for the first `stale` landing requests. */
-async function smoke(stale: number, waitSeconds: number, opts: { served?: boolean; expect?: boolean } = {}): Promise<{ code: number; stderr: string; landings: number }> {
+async function smoke(stale: number, waitSeconds: number, opts: { served?: boolean; expect?: boolean; staleApi?: number } = {}): Promise<{ code: number; stderr: string; landings: number }> {
   let landings = 0;
+  let apiCalls = 0;
   const server = createServer((req, res) => {
     const path = new URL(req.url!, 'http://x').pathname;
     if (path === '/healthz') return res.end('ok');
     if (path === '/manifest.json') return res.end(JSON.stringify({ short_name: 'prep', start_url: '/' }));
-    if (path === '/api/v1/decks' && opts.served) return res.writeHead(503).end(JSON.stringify({ detail: 'paused' }));
+    if (path === '/api/v1/decks' && opts.served) {
+      const stale = ++apiCalls <= (opts.staleApi ?? 0);
+      return res.writeHead(stale ? 401 : 503).end(JSON.stringify({ detail: stale ? 'missing Authorization header' : 'paused' }));
+    }
     if (path === '/openapi.json') return res.end(JSON.stringify({ openapi: '3.1.0', info: { title: 'prep' }, paths: { '/': {} } }));
     const build = ++landings > stale ? NEW : OLD;
     const marker = opts.served ? '<body data-parked>' : '';
@@ -53,6 +57,10 @@ describe('smoke.sh build check', () => {
 describe('smoke.sh parked check', () => {
   it('passes a parked deploy when asked for one', async () => {
     expect(await smoke(0, 2, { served: true, expect: true })).toMatchObject({ code: 0 });
+  }, 20_000);
+
+  it('waits out an API answer from the previous version', async () => {
+    expect(await smoke(0, 20, { served: true, expect: true, staleApi: 1 })).toMatchObject({ code: 0 });
   }, 20_000);
 
   it.each([
