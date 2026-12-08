@@ -19,6 +19,7 @@ export const USER_MIGRATIONS: readonly Migration[] = [
   { version: 6, apply: addReadSummaries },
   { version: 7, apply: addTriviaCounts },
   { version: 9, apply: dropTriviaTail },
+  { version: 10, apply: queueUnqueuedTrivia },
 ];
 
 /** The read model `WorkflowRunner.status` answers from, on cells created
@@ -88,6 +89,17 @@ function addTriviaCounts(db: Db): void {
 function dropTriviaTail(db: Db): void {
   for (const trigger of ['insert', 'position', 'delete', 'question_delete', 'move']) db.script(`DROP TRIGGER IF EXISTS trg_trivia_tail_${trigger}`);
   db.script('DROP TABLE IF EXISTS deck_trivia_tail');
+}
+
+/** A trivia deck picks only from the queue, so a card without a row is never
+ * asked. Each takes an unanswered row at the end, in id order. */
+function queueUnqueuedTrivia(db: Db): void {
+  db.run(
+    `INSERT INTO trivia_queue (question_id, queue_position)
+       SELECT q.id, (SELECT COALESCE(MAX(queue_position), 0) FROM trivia_queue) + ROW_NUMBER() OVER (ORDER BY q.id)
+         FROM decks d JOIN questions q ON q.deck_id = d.id
+        WHERE d.deck_type = 'trivia' AND NOT EXISTS (SELECT 1 FROM trivia_queue tq WHERE tq.question_id = q.id)`,
+  );
 }
 
 export const JOB_MIGRATIONS: readonly Migration[] = [{ version: 1, apply: (db) => db.script(JOB_SCHEMA) }];
