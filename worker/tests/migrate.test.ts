@@ -88,7 +88,7 @@ describe('the learning rung migration', () => {
     db.run("INSERT INTO cards (question_id, step, next_due, last_review, stability, difficulty, fsrs_state) VALUES (1, 1, '2026-03-14T15:10:00+00:00', '2026-03-14T15:00:00+00:00', 2.3065, 2.11810397, 1)");
     const before = db.first('SELECT * FROM cards');
 
-    expect(migrate(upgraded.sql, USER_MIGRATIONS)).toBe(6);
+    expect(migrate(upgraded.sql, USER_MIGRATIONS)).toBe(7);
     expect(db.first('SELECT * FROM cards')).toEqual({ ...before, learning_steps: 0, review_count: 0, right_count: 0, counted_through: 0 });
     const once = db.all('SELECT * FROM cards');
     USER_MIGRATIONS.find((m) => m.version === 4)!.apply(db);
@@ -108,7 +108,7 @@ describe('the read index migration', () => {
     const db = new Db(upgraded.sql);
     for (const name of ['idx_notifications_log_unseen', 'idx_trivia_queue_unanswered', 'idx_active_workflows_type_deck']) db.script(`DROP INDEX ${name}`);
 
-    expect(migrate(upgraded.sql, USER_MIGRATIONS)).toBe(6);
+    expect(migrate(upgraded.sql, USER_MIGRATIONS)).toBe(7);
     const once = indexes(db);
     USER_MIGRATIONS.find((m) => m.version === 5)!.apply(db);
     expect(indexes(db)).toEqual(once);
@@ -132,7 +132,7 @@ describe('the read summary migration', () => {
     db.run("INSERT INTO cards (question_id, next_due) VALUES (1, 't'), (2, 't')");
     db.run("INSERT INTO reviews (id, question_id, ts, result) VALUES (4, 1, 't', 'right'), (7, 1, 't', 'wrong'), (9, 1, 't', 'right')");
 
-    expect(migrate(upgraded.sql, USER_MIGRATIONS)).toBe(6);
+    expect(migrate(upgraded.sql, USER_MIGRATIONS)).toBe(7);
     const summaries = () => ({
       cards: db.all('SELECT question_id, review_count, right_count, counted_through FROM cards ORDER BY question_id'),
       decks: db.all('SELECT * FROM deck_card_counts'),
@@ -151,6 +151,31 @@ describe('the read summary migration', () => {
     const fresh = new Db((() => { const s = new FakeCellStorage(); migrate(s.sql, USER_MIGRATIONS); return s; })().sql);
     for (const query of ["PRAGMA table_info('cards')", "PRAGMA table_info('deck_card_counts')", "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name"]) {
       expect(db.all(query)).toEqual(fresh.all(query));
+    }
+  });
+});
+
+describe('the trivia count migration', () => {
+  it('counts what a cell already holds, idempotently, matching the fresh schema', () => {
+    const upgraded = new FakeCellStorage();
+    migrate(upgraded.sql, USER_MIGRATIONS.filter((m) => m.version < 7));
+    const db = new Db(upgraded.sql);
+    for (const name of ['insert', 'delete', 'answer', 'question_delete', 'move']) db.script(`DROP TRIGGER trg_trivia_counts_${name}`);
+    db.script('DROP TABLE deck_trivia_counts');
+    db.run("INSERT INTO decks (id, name, created_at) VALUES (1, 'd', 't'), (2, 'empty', 't')");
+    for (const id of [1, 2, 3]) db.run("INSERT INTO questions (id, deck_id, type, prompt, answer, created_at) VALUES (?, 1, 'short', 'q', 'a', 't')", id);
+    db.run("INSERT INTO trivia_queue (question_id, queue_position, last_answered_at, last_answered_correctly) VALUES (1, 1, 't', 1), (2, 2, 't', 0), (3, 3, NULL, NULL)");
+
+    expect(migrate(upgraded.sql, USER_MIGRATIONS)).toBe(7);
+    const counted = () => db.all('SELECT * FROM deck_trivia_counts');
+    expect(counted()).toEqual([{ deck_id: 1, total: 3, unanswered: 1, wrong: 1, mastered: 1 }]);
+    USER_MIGRATIONS.find((m) => m.version === 7)!.apply(db);
+    expect(counted()).toEqual([{ deck_id: 1, total: 3, unanswered: 1, wrong: 1, mastered: 1 }]);
+
+    const fresh = new FakeCellStorage();
+    migrate(fresh.sql, USER_MIGRATIONS);
+    for (const query of ["PRAGMA table_info('deck_trivia_counts')", "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name"]) {
+      expect(db.all(query)).toEqual(new Db(fresh.sql).all(query));
     }
   });
 });

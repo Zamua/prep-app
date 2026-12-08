@@ -164,15 +164,7 @@ export class SqlTriviaRepo implements TriviaRepo {
   }
 
   deckStats(deckId: number): TriviaDeckStats {
-    const row = this.db.first(
-      `SELECT COUNT(*) AS total,
-              SUM(CASE WHEN tq.last_answered_at IS NULL THEN 1 ELSE 0 END) AS unanswered,
-              SUM(CASE WHEN tq.last_answered_correctly = 0 THEN 1 ELSE 0 END) AS wrong,
-              SUM(CASE WHEN tq.last_answered_correctly = 1 THEN 1 ELSE 0 END) AS mastered
-         FROM trivia_queue tq JOIN questions q ON q.id = tq.question_id
-        WHERE q.deck_id = ?`,
-      deckId,
-    );
+    const row = this.db.first('SELECT total, unanswered, wrong, mastered FROM deck_trivia_counts WHERE deck_id = ?', deckId);
     return {
       total: Number(row?.['total'] ?? 0),
       unanswered: Number(row?.['unanswered'] ?? 0),

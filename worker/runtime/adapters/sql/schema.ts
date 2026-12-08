@@ -63,6 +63,52 @@ CREATE TRIGGER IF NOT EXISTS trg_deck_counts_move AFTER UPDATE OF deck_id ON que
 END;
 `;
 
+const BUCKETS = ['total', 'unanswered', 'wrong', 'mastered'] as const;
+/** What one trivia_queue row `r` adds to each of its deck's figures. */
+const adds = (r: string) => [`1`, `(${r}.last_answered_at IS NULL)`, `(${r}.last_answered_correctly IS 0)`, `(${r}.last_answered_correctly IS 1)`];
+const countIn = (deck: string, r: string, from: string) => `INSERT INTO deck_trivia_counts (deck_id, ${BUCKETS.join(', ')})
+    SELECT ${deck}, ${adds(r).join(', ')} FROM ${from}
+    ON CONFLICT(deck_id) DO UPDATE SET ${BUCKETS.map((b) => `${b} = ${b} + excluded.${b}`).join(', ')};`;
+// A plain update: while a deck is being deleted its row may already be gone.
+// `question` names the queue row when `r` is not the trigger's own.
+const countOut = (deck: string, r: string, question?: string) => `UPDATE deck_trivia_counts SET ${BUCKETS.map((b, i) => `${b} = deck_trivia_counts.${b} - ${adds(r)[i]}`).join(', ')}
+    ${question ? `FROM trivia_queue ${r} WHERE ${r}.question_id = ${question} AND` : 'WHERE'} deck_trivia_counts.deck_id = ${deck};`;
+const deckOf = (r: string) => `(SELECT deck_id FROM questions WHERE id = ${r}.question_id)`;
+
+/**
+ * A trivia deck's mastery figures, kept by triggers like `deck_card_counts`.
+ * A question's delete takes its queue row with it after the question is gone,
+ * so it is counted out on the question, before the row leaves; the queue row's
+ * own delete trigger then finds no deck and does nothing.
+ */
+export const TRIVIA_COUNTS = `
+CREATE TABLE IF NOT EXISTS deck_trivia_counts (
+  deck_id    INTEGER PRIMARY KEY REFERENCES decks(id) ON DELETE CASCADE,
+  total      INTEGER NOT NULL,
+  unanswered INTEGER NOT NULL,
+  wrong      INTEGER NOT NULL,
+  mastered   INTEGER NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS trg_trivia_counts_insert AFTER INSERT ON trivia_queue BEGIN
+  ${countIn('deck_id', 'NEW', 'questions WHERE id = NEW.question_id')}
+END;
+CREATE TRIGGER IF NOT EXISTS trg_trivia_counts_delete AFTER DELETE ON trivia_queue BEGIN
+  ${countOut(deckOf('OLD'), 'OLD')}
+END;
+CREATE TRIGGER IF NOT EXISTS trg_trivia_counts_answer AFTER UPDATE OF last_answered_at, last_answered_correctly ON trivia_queue
+  WHEN (OLD.last_answered_at IS NULL) IS NOT (NEW.last_answered_at IS NULL) OR OLD.last_answered_correctly IS NOT NEW.last_answered_correctly BEGIN
+  UPDATE deck_trivia_counts SET ${BUCKETS.slice(1).map((b, i) => `${b} = ${b} + ${adds('NEW')[i + 1]} - ${adds('OLD')[i + 1]}`).join(', ')}
+    WHERE deck_id = ${deckOf('NEW')};
+END;
+CREATE TRIGGER IF NOT EXISTS trg_trivia_counts_question_delete BEFORE DELETE ON questions BEGIN
+  ${countOut('OLD.deck_id', 'tq', 'OLD.id')}
+END;
+CREATE TRIGGER IF NOT EXISTS trg_trivia_counts_move AFTER UPDATE OF deck_id ON questions WHEN OLD.deck_id IS NOT NEW.deck_id BEGIN
+  ${countOut('OLD.deck_id', 'tq', 'NEW.id')}
+  ${countIn('NEW.deck_id', 'tq', 'trivia_queue tq WHERE tq.question_id = NEW.id')}
+END;
+`;
+
 export const USER_SCHEMA = `
 CREATE TABLE IF NOT EXISTS profile (
   id                   TEXT PRIMARY KEY,
@@ -217,7 +263,7 @@ CREATE TABLE IF NOT EXISTS trivia_queue (
   last_answered_correctly INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_trivia_queue_pos ON trivia_queue(queue_position);
-
+${TRIVIA_COUNTS}
 CREATE TABLE IF NOT EXISTS notifications_log (
   id      INTEGER PRIMARY KEY AUTOINCREMENT,
   sent_at TEXT NOT NULL,
