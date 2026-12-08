@@ -37,7 +37,7 @@ describe('a parked deploy', () => {
       const html = await res.text();
       expect(html).toContain('data-parked');
       expect(html).toContain('prep is paused.');
-      expect(html).toContain('Your data is kept');
+      expect(html).not.toContain('class="lede"');
       expect(html).toContain(`/static/css/v${BUILD}/index.css`);
     },
   );
