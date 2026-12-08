@@ -639,7 +639,7 @@ make typecheck   # tsc over the worker and its tests
 make test        # vitest
 make smoke BASE_URL=https://host  # deployed public contract
 make e2e BASE_URL=https://host CLERK_SECRET_FILE=path  # signed-in browser pass
-make ci          # typecheck + test
+make ci          # build + typecheck + test (npm run check)
 make dev         # build, deploy and start a local celld node on :8791
 make dev-stop
 make llm-stub    # the canned LLM a local node calls for AI flows
@@ -665,9 +665,11 @@ service workers, whose requests it cannot see.
 Each step in `build.mjs` is a function so `tests/build.test.ts` can run
 one against a scratch tree.
 
-The pre-commit hook gates staged TypeScript on typecheck plus the whole
-vitest suite. It runs in seconds; do not reach for `--no-verify` to get
-around a red suite.
+`npm run check` in `worker/` is the one definition of the gate: `make ci`,
+the pre-commit hook and `.github/workflows/ci.yml` (pull requests to
+`main`) all call it, and the hook and workflow skip documentation-only
+changes. It runs in seconds; do not reach for `--no-verify` to get around
+a red suite.
 
 Deploy contracts are the three wrangler files. They carry **public
 values only**: durable-object bindings, the assets directory, Clerk's

@@ -12,7 +12,7 @@ an input.
 make setup       # mise install + npm install + git hooks
 make test        # vitest
 make typecheck   # tsc over the worker and its tests
-make ci          # typecheck + test
+make ci          # build + typecheck + test
 ```
 
 On macOS, `brew bundle` first. On Linux, install mise
@@ -26,9 +26,11 @@ through the real app; `make dev-stop` stops it. It wraps
 env vars that redirect each piece. AI flows against a local node call
 `make llm-stub`, a canned LLM that replays recorded responses.
 
-`make setup` installs a pre-commit hook. Staged TypeScript under
-`worker/` gates on `npm run typecheck` plus the whole vitest suite, which
-runs in seconds. `git commit --no-verify` bypasses it; use that sparingly.
+`make setup` installs a pre-commit hook. Every commit that touches more
+than documentation gates on `npm run check` (build, typecheck and the whole
+vitest suite, which runs in seconds), the same command `make ci` and the
+pull request workflow run. `git commit --no-verify` bypasses it; use that
+sparingly.
 
 ## Code style
 
