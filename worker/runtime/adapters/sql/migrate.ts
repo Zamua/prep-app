@@ -1,7 +1,7 @@
 // Versioned, idempotent migrations for each cell class. Every step is
 // re-runnable (IF NOT EXISTS, column checks) and the version is written
 // last, so a step that fails mid-way replays on the next activation.
-import { AUTOINCREMENT_TABLES, DECK_COUNTS, DIRECTORY_SCHEMA, JOB_SCHEMA, LIMITER_SCHEMA, READ_INDEXES, TRIVIA_COUNTS, TRIVIA_TAIL, USER_SCHEMA } from './schema.js';
+import { AUTOINCREMENT_TABLES, DECK_COUNTS, DIRECTORY_SCHEMA, JOB_SCHEMA, LIMITER_SCHEMA, READ_INDEXES, TRIVIA_COUNTS, USER_SCHEMA } from './schema.js';
 import { ID_BLOCK } from '../../../domain/ids.js';
 import { Db, writeStatement, type Sql, type SqlValue } from './storage.js';
 
@@ -18,7 +18,7 @@ export const USER_MIGRATIONS: readonly Migration[] = [
   { version: 5, apply: (db) => db.script(READ_INDEXES) },
   { version: 6, apply: addReadSummaries },
   { version: 7, apply: addTriviaCounts },
-  { version: 8, apply: addTriviaTail },
+  { version: 9, apply: dropTriviaTail },
 ];
 
 /** The read model `WorkflowRunner.status` answers from, on cells created
@@ -84,13 +84,10 @@ function addTriviaCounts(db: Db): void {
   );
 }
 
-function addTriviaTail(db: Db): void {
-  db.script(TRIVIA_TAIL);
-  db.run(
-    `INSERT INTO deck_trivia_tail (deck_id, position)
-       SELECT q.deck_id, MAX(tq.queue_position) FROM trivia_queue tq JOIN questions q ON q.id = tq.question_id WHERE true GROUP BY q.deck_id
-       ON CONFLICT(deck_id) DO UPDATE SET position = excluded.position`,
-  );
+/** Version 8 kept each deck's queue end in a derived table. */
+function dropTriviaTail(db: Db): void {
+  for (const trigger of ['insert', 'position', 'delete', 'question_delete', 'move']) db.script(`DROP TRIGGER IF EXISTS trg_trivia_tail_${trigger}`);
+  db.script('DROP TABLE IF EXISTS deck_trivia_tail');
 }
 
 export const JOB_MIGRATIONS: readonly Migration[] = [{ version: 1, apply: (db) => db.script(JOB_SCHEMA) }];

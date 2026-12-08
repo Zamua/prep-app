@@ -60,7 +60,7 @@ export async function buildLibrary(state: WorkerEnv, reviewsPerCard = 10, trivia
       const qid = repos.questions.add(quiet, { type: 'short', prompt: `river ${i}`, answer: `r-${i}` });
       repos.trivia.importEntry(qid, i, { lastAnsweredAt: iso(now - DAY), lastAnsweredCorrectly: 1 });
     }
-  for (const m of USER_MIGRATIONS.filter((m) => m.version === 6 || m.version === 8)) m.apply(new Db(storage.sql));
+  for (const m of USER_MIGRATIONS.filter((m) => m.version === 6)) m.apply(new Db(storage.sql));
   const token = await mintToken(storage, SEED_USER, 'mcp');
   return { env, storage, token, answers: new Map(), deckIds };
 }

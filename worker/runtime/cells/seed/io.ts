@@ -59,7 +59,7 @@ export async function profileIo(ctx: SeedContext): Promise<Record<string, unknow
     ['wal', 'What does a write-ahead log let a database skip on commit?', 'Flushing the data pages', '(?i)flush'],
   ] as const) {
     const qid = repos.questions.add(trivia, q('short', prompt, answer, { answer_regex: regex }));
-    repos.trivia.appendCard(qid, trivia);
+    repos.trivia.appendCard(qid);
     triviaIds[key] = qid;
   }
   repos.trivia.markAnswered(triviaIds['isolation']!, true);

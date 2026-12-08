@@ -7,7 +7,7 @@ function triviaDeck(c: ReturnType<typeof cell>, prompts: string[]) {
   const d = c.repos.decks.createTrivia('t', { topic: 'History', intervalMinutes: 60, displayName: 'T' });
   const ids = prompts.map((p) => {
     const qid = c.repos.questions.add(d, { type: 'short', prompt: p, answer: 'a', answer_regex: 'a', explanation: 'e' });
-    c.repos.trivia.appendCard(qid, d);
+    c.repos.trivia.appendCard(qid);
     return qid;
   });
   return { d, ids };

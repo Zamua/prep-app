@@ -161,7 +161,7 @@ export const triviaInsert = async (ctx: WriteStepContext): Promise<StepOutput> =
       if (duplicate !== null) return { outcome: 'duplicate', question_id: duplicate };
       const qid = ctx.repos.questions.add(deckId, { type: 'short', topic: ctx.input['topic'] ? String(ctx.input['topic']) : null, prompt, answer, explanation: explanation || null });
       ctx.repos.idempotency.recordQuestion(ctx.stepKey, qid);
-      ctx.repos.trivia.appendCard(qid, deckId);
+      ctx.repos.trivia.appendCard(qid);
       return { outcome: 'inserted', question_id: qid };
     });
     if (value.outcome === 'inserted') counts.inserted += 1;

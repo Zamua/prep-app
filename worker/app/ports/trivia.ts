@@ -2,7 +2,7 @@
 import type { ActiveTriviaSession, DoneItem, NextCard, TriviaDeckStats, TriviaQueueEntry, TriviaSession } from '../entities.js';
 
 export interface TriviaRepo {
-  appendCard(questionId: number, deckId: number): TriviaQueueEntry;
+  appendCard(questionId: number): TriviaQueueEntry;
   pickNextForDeck(deckId: number): NextCard | null;
   listQueueForDeck(deckId: number): (TriviaQueueEntry & { prompt: string })[];
   importEntry(questionId: number, queuePosition: number, opts?: { lastAnsweredAt?: string | null; lastAnsweredCorrectly?: number | null }): void;

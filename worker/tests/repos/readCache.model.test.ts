@@ -68,7 +68,7 @@ function seedWorld(w: World, r: () => number): void {
     }
   }
   const trivia = w.repos.decks.createTrivia('quiz', { topic: 'facts', intervalMinutes: 30 });
-  for (let i = 0; i < 6; i++) w.repos.trivia.appendCard(w.repos.questions.add(trivia, { type: 'short', prompt: `t-${++w.n}`, answer: 'a' }), trivia);
+  for (let i = 0; i < 6; i++) w.repos.trivia.appendCard(w.repos.questions.add(trivia, { type: 'short', prompt: `t-${++w.n}`, answer: 'a' }));
 }
 
 const srsDecks = (w: World) => ids(w, "SELECT id FROM decks WHERE COALESCE(deck_type, 'srs') = 'srs' ORDER BY id");
@@ -217,7 +217,7 @@ const STEPS: Record<string, [weight: number, step: Step]> = {
       if (deck === undefined) return;
       const roll = r();
       const qid = pick(r, triviaCards(w));
-      if (roll < 0.25) w.repos.trivia.appendCard(w.repos.questions.add(deck, { type: 'short', prompt: `t-${++w.n}`, answer: 'a' }), deck);
+      if (roll < 0.25) w.repos.trivia.appendCard(w.repos.questions.add(deck, { type: 'short', prompt: `t-${++w.n}`, answer: 'a' }));
       else if (roll < 0.5 && qid !== undefined) w.repos.trivia.markAnswered(qid, r() < 0.5);
       else if (roll < 0.65) await w.repos.trivia.replaceActive(deck, { queue: triviaCards(w).slice(0, 2) });
       else if (roll < 0.8) w.repos.decks.recordNotificationFire(deck, iso(w.clock.now().getTime() - Math.floor(r() * 120) * M), Math.floor(r() * 4));

@@ -49,7 +49,7 @@ export async function profileReader(ctx: SeedContext): Promise<Record<string, un
     ['magna', 'In which year was Magna Carta sealed?', '1215', '1215', 'At Runnymede, by King John.'],
   ] as const) {
     const qid = repos.questions.add(t, q('short', prompt, answer, { answer_regex: regex, explanation }));
-    repos.trivia.appendCard(qid, t);
+    repos.trivia.appendCard(qid);
     tIds[key] = qid;
   }
   repos.trivia.markAnswered(tIds['rome']!, true);

@@ -90,7 +90,7 @@ export async function buildAccount(state: WorkerEnv, shape: AccountShape = REALI
   const triviaId = repos.decks.createTrivia(TRIVIA_DECK, { topic: 'general knowledge', intervalMinutes: 60 });
   for (let i = 0; i < shape.triviaCards; i++) {
     const qid = repos.questions.add(triviaId, { type: 'short', prompt: `trivia ${i}`, answer: `trivia-answer-${i}` });
-    repos.trivia.appendCard(qid, triviaId);
+    repos.trivia.appendCard(qid);
   }
 
   const deckIds: number[] = [];

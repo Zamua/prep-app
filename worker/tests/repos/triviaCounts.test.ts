@@ -1,5 +1,6 @@
-// The kept mastery figures and queue tail against the reads over the cards
-// they replaced, after every way a queue row or its question arrives, changes, moves or goes.
+// The kept mastery figures against the read over the cards they replaced, after
+// every way a queue row or its question arrives, changes, moves or goes; and a
+// card appended or answered going to the end of its deck's queue.
 import { describe, expect, it } from 'vitest';
 import { applyImage, imageOf } from '../../runtime/cells/image.js';
 import { SeededRandom } from '../../runtime/adapters/random.js';
@@ -16,21 +17,15 @@ const COUNTED = `SELECT COUNT(*) AS total,
   FROM trivia_queue tq JOIN questions q ON q.id = tq.question_id
  WHERE q.deck_id = ?`;
 
-/** A deck's highest position, as appending and answering used to find it. */
+/** A deck's highest position. */
 const highest = (c: Cell, deck: number) =>
   Number(c.storage.sql.exec('SELECT COALESCE(MAX(tq.queue_position), 0) AS m FROM trivia_queue tq JOIN questions q ON q.id = tq.question_id WHERE q.deck_id = ?', deck).toArray()[0]!['m']);
 
+const lastOverall = (c: Cell) => Math.max(0, ...(c.storage.rows('trivia_queue') as { queue_position: number }[]).map((r) => r.queue_position));
+
 const positionOf = (c: Cell, question: number) => (c.storage.rows('trivia_queue') as { question_id: number; queue_position: number }[]).find((r) => r.question_id === question)!.queue_position;
 
-/** A kept tail may be absent, never wrong. */
-function tailsHold(c: Cell, step: string): void {
-  for (const { deck_id, position } of c.storage.rows('deck_trivia_tail') as { deck_id: number; position: number }[]) {
-    expect({ step, deck_id, position }).toEqual({ step, deck_id, position: highest(c, deck_id) });
-  }
-}
-
 function agree(c: Cell, step: string): void {
-  tailsHold(c, step);
   for (const { id } of c.storage.rows('decks') as { id: number }[]) {
     const row = c.storage.sql.exec(COUNTED, id).toArray()[0]!;
     const counted = Object.fromEntries(Object.entries(row).map(([k, v]) => [k, Number(v ?? 0)]));
@@ -53,17 +48,19 @@ function drive(seed: number): Cell {
     ['append', () => {
       const q = newQuestion();
       const deck = c.repos.questions.get(q)!.deck_id;
-      const want = highest(c, deck) + 1;
-      expect(c.repos.trivia.appendCard(q, deck).queue_position).toBe(want);
+      const [behind, want] = [highest(c, deck), lastOverall(c) + 1];
+      expect(c.repos.trivia.appendCard(q).queue_position).toBe(want);
+      expect(want).toBeGreaterThan(behind);
     }],
     ['import entry', () => c.repos.trivia.importEntry(newQuestion(), pick([0, 1, 5, n, 2 * n]), pick([{}, { lastAnsweredAt: 't', lastAnsweredCorrectly: 0 }, { lastAnsweredAt: 't', lastAnsweredCorrectly: 1 }, { lastAnsweredAt: 't' }, { lastAnsweredCorrectly: 1 }]))],
     ['answer', () => {
       const q = pick(queued());
-      const want = highest(c, c.repos.questions.get(q)!.deck_id) + 1;
+      const [behind, want] = [highest(c, c.repos.questions.get(q)!.deck_id), lastOverall(c) + 1];
       c.repos.trivia.markAnswered(q, pick([true, false]));
       expect(positionOf(c, q)).toBe(want);
+      expect(want).toBeGreaterThan(behind);
     }],
-    // A card added over MCP has no queue row, and its page still takes an answer.
+    // Cards added before MCP queued them have no row, and their page still takes an answer.
     ['answer unqueued', () => c.repos.trivia.markAnswered(newQuestion(), true)],
     // An import under 'update' can move a row anywhere, down included.
     ['reposition', () => void c.storage.sql.exec('UPDATE trivia_queue SET queue_position = ? WHERE question_id = ?', pick([0, 1, 7, 3 * n]), pick(queued()))],
@@ -103,7 +100,6 @@ describe('the kept trivia counts', () => {
       agree(target, 'copied again');
       target.repos.export.wipe();
       expect(target.storage.rows('deck_trivia_counts')).toEqual([]);
-      expect(target.storage.rows('deck_trivia_tail')).toEqual([]);
     });
   }
 
@@ -112,27 +108,8 @@ describe('the kept trivia counts', () => {
     const db = new Db(c.storage.sql);
     for (const name of ['insert', 'delete', 'answer', 'question_delete', 'move']) db.script(`DROP TRIGGER trg_trivia_counts_${name}`);
     db.script('DROP TABLE deck_trivia_counts');
-    for (const name of ['insert', 'position', 'delete', 'question_delete', 'move']) db.script(`DROP TRIGGER trg_trivia_tail_${name}`);
-    db.script('DROP TABLE deck_trivia_tail');
-    for (const v of [7, 8]) USER_MIGRATIONS.find((m) => m.version === v)!.apply(db);
+    USER_MIGRATIONS.find((m) => m.version === 7)!.apply(db);
     agree(c, 'backfilled');
-  });
-
-  it('keep a tail once a deck has been appended to or answered, and find it again after the last card goes', () => {
-    const c = cell();
-    const deck = c.repos.decks.createTrivia('t', { topic: 'History', intervalMinutes: 60 });
-    const ids = ['a', 'b', 'c'].map((p) => {
-      const q = c.repos.questions.add(deck, { type: 'short', prompt: p, answer: 'a' });
-      c.repos.trivia.appendCard(q, deck);
-      return q;
-    });
-    const tail = () => c.storage.rows('deck_trivia_tail');
-    expect(tail()).toEqual([{ deck_id: deck, position: 3 }]);
-    c.repos.questions.delete(ids[2]!);
-    expect(tail()).toEqual([]);
-    c.repos.trivia.markAnswered(ids[0]!, true);
-    expect(positionOf(c, ids[0]!)).toBe(3);
-    expect(tail()).toEqual([{ deck_id: deck, position: 3 }]);
   });
 
   it('arrive as they were in a cell image', async () => {
@@ -140,6 +117,6 @@ describe('the kept trivia counts', () => {
     const target = new FakeCellStorage();
     migrate(target.sql, USER_MIGRATIONS);
     expect(await applyImage(target, await imageOf(source.storage))).toMatchObject({ restored: true });
-    for (const table of ['deck_trivia_counts', 'deck_trivia_tail']) expect(target.rows(table)).toEqual(source.storage.rows(table));
+    expect(target.rows('deck_trivia_counts')).toEqual(source.storage.rows('deck_trivia_counts'));
   });
 });
