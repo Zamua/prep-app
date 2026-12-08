@@ -47,13 +47,27 @@ landing_url="$base/"
 if [ -n "$expected" ]; then
   landing_url="$base/?deploy-check=$expected"
 fi
-fetch landing "$landing_url" "$tmp/landing.html" -H 'Cache-Control: no-cache'
-grep -qF '<!doctype html>' "$tmp/landing.html" || fail landing "$landing_url" 200 "$tmp/landing.html" "no <!doctype html>"
-grep -qF '<title>' "$tmp/landing.html" || fail landing "$landing_url" 200 "$tmp/landing.html" "no <title>"
-if [ -n "$expected" ] && ! grep -qF "$expected" "$tmp/landing.html"; then
+# Just after a deploy, one edge can still answer with the previous build while
+# others serve the new one, so a stale build is asked for again for a while.
+build_wait=${SMOKE_BUILD_WAIT_S:-60}
+deadline=$(($(date +%s) + build_wait))
+pause=1
+while :; do
+  fetch landing "$landing_url" "$tmp/landing.html" -H 'Cache-Control: no-cache'
+  grep -qF '<!doctype html>' "$tmp/landing.html" || fail landing "$landing_url" 200 "$tmp/landing.html" "no <!doctype html>"
+  grep -qF '<title>' "$tmp/landing.html" || fail landing "$landing_url" 200 "$tmp/landing.html" "no <title>"
+  if [ -z "$expected" ] || grep -qF "$expected" "$tmp/landing.html"; then
+    break
+  fi
   served=$(grep -oE '[0-9a-f]{40}' "$tmp/landing.html" | head -n 1 || true)
-  fail landing-build "$landing_url" 200 "$tmp/landing.html" "expected build $expected, page carries ${served:-no build id}"
-fi
+  left=$((deadline - $(date +%s)))
+  [ "$left" -gt 0 ] || fail landing-build "$landing_url" 200 "$tmp/landing.html" "expected build $expected, page carries ${served:-no build id} after ${build_wait}s"
+  [ "$pause" -le "$left" ] || pause=$left
+  printf 'smoke: waiting for build %s, page carries %s\n' "$expected" "${served:-no build id}" >&2
+  sleep "$pause"
+  pause=$((pause * 2))
+  [ "$pause" -le 10 ] || pause=10
+done
 
 fetch manifest "$base/manifest.json" "$tmp/manifest.json"
 python3 - "$tmp/manifest.json" 2>"$tmp/py.err" <<'PY' || fail manifest "$base/manifest.json" 200 "$tmp/manifest.json" "$(tail -n 1 "$tmp/py.err")"
