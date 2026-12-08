@@ -226,19 +226,20 @@ describe('the trivia queue backfill', () => {
     for (const [id, deck] of [[1, 1], [2, 1], [3, 2], [4, 1], [5, 3], [6, 2]]) {
       db.run("INSERT INTO questions (id, deck_id, type, prompt, answer, created_at) VALUES (?, ?, 'short', 'q', 'a', 't')", id!, deck!);
     }
-    // Two queued already, one of them answered; an SRS card keeps a row it carried out of a trivia deck.
-    db.run("INSERT INTO trivia_queue (question_id, queue_position, last_answered_at, last_answered_correctly) VALUES (2, 7, 't', 1), (6, 3, NULL, NULL)");
+    // Two trivia cards queued already, one of them answered; the SRS card holds a row from a trivia deck it left.
+    db.run("INSERT INTO trivia_queue (question_id, queue_position, last_answered_at, last_answered_correctly) VALUES (2, 7, 't', 1), (6, 3, NULL, NULL), (5, 2, 't', 0)");
     const tables = () => ['decks', 'questions', 'cards'].map((t) => db.all(`SELECT * FROM ${t}`));
     const before = tables();
     const queue = () => db.all('SELECT * FROM trivia_queue ORDER BY question_id');
     const row = (question_id: number, queue_position: number) => ({ question_id, queue_position, last_answered_at: null, last_answered_correctly: null });
 
     expect(migrate(storage.sql, USER_MIGRATIONS)).toBe(10);
-    const once = [row(1, 8), { question_id: 2, queue_position: 7, last_answered_at: 't', last_answered_correctly: 1 }, row(3, 9), row(4, 10), row(6, 3)];
+    const once = [row(1, 8), { question_id: 2, queue_position: 7, last_answered_at: 't', last_answered_correctly: 1 }, row(3, 9), row(4, 10), { question_id: 5, queue_position: 2, last_answered_at: 't', last_answered_correctly: 0 }, row(6, 3)];
     expect(queue()).toEqual(once);
     expect(db.all('SELECT * FROM deck_trivia_counts ORDER BY deck_id')).toEqual([
       { deck_id: 1, total: 3, unanswered: 2, wrong: 0, mastered: 1 },
       { deck_id: 2, total: 2, unanswered: 2, wrong: 0, mastered: 0 },
+      { deck_id: 3, total: 1, unanswered: 0, wrong: 1, mastered: 0 },
     ]);
     expect(tables()).toEqual(before);
     USER_MIGRATIONS.find((m) => m.version === 10)!.apply(db);
