@@ -1,41 +1,28 @@
 #!/bin/sh
 # Pre-commit hook for prep.
 #
-# Staged TypeScript in worker/ gates on the worker's typecheck and its
-# vitest suite. Wired up with `git config core.hooksPath .githooks`
+# Gates a commit on `npm run check` (typecheck and the vitest suite), the
+# same command `make ci` and the CI workflow run. A docs-only commit skips
+# it, as the workflow does. Wired up with `git config core.hooksPath .githooks`
 # (`make hooks`, also part of `make setup`). Bypass with
 # `git commit --no-verify`; use sparingly.
 
 set -e
 
-# Stage list, NUL-delimited so spaces/specials don't break us. Includes
-# only ADDED, COPIED, MODIFIED: skips DELETED + RENAMED (no content).
-staged_files() {
-    git diff --cached --name-only --diff-filter=ACM -z | tr '\0' '\n'
-}
+# Everything staged that is not documentation. Keep the exclusions in step
+# with `paths-ignore` in .github/workflows/ci.yml.
+code=$(git diff --cached --name-only --no-renames | grep -vE '^(docs/|[^/]*\.md$|LICENSE$)' || true)
 
-ts_files=$(staged_files | grep -E '^worker/.*\.(ts|mts|mjs)$' || true)
-
-# The suite is the gate the deploy leans on and runs in seconds, so it
-# runs whole rather than filtered down to the staged files.
-
-if [ -n "$ts_files" ]; then
+if [ -n "$code" ]; then
     if [ ! -d worker/node_modules ]; then
         echo "pre-commit: worker/node_modules missing: run \`make setup\` first" >&2
         exit 1
     fi
 
-    echo "pre-commit: npm run typecheck"
-    if ! (cd worker && npm run --silent typecheck); then
+    echo "pre-commit: npm run check"
+    if ! (cd worker && npm run --silent check); then
         echo "" >&2
-        echo "pre-commit: typecheck failing: fix before committing." >&2
-        exit 1
-    fi
-
-    echo "pre-commit: vitest run"
-    if ! (cd worker && npx vitest run --silent); then
-        echo "" >&2
-        echo "pre-commit: tests failing: fix or add coverage before committing." >&2
+        echo "pre-commit: checks failing: fix or add coverage before committing." >&2
         echo "(use \`git commit --no-verify\` to bypass for an emergency)" >&2
         exit 1
     fi

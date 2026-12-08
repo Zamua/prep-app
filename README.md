@@ -76,7 +76,7 @@ make setup       # mise install + npm install + git hooks
 make test        # vitest
 make typecheck   # tsc over the worker and its tests
 make smoke BASE_URL=https://your-prep.example  # deployed public contract
-make ci          # typecheck + test
+make ci          # build + typecheck + test, as pull requests run them
 ```
 
 To run it for real against a local celld node:

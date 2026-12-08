@@ -37,7 +37,7 @@ help:
 	@echo "  make e2e         signed-in browser pass on a test deploy (BASE_URL, CLERK_SECRET_FILE)"
 	@echo ""
 	@echo "  make hooks       install the pre-commit hook (part of setup)"
-	@echo "  make ci          typecheck + test"
+	@echo "  make ci          build + typecheck + test, as CI runs them"
 	@echo "  make clean       drop generated build output"
 
 setup: tools node-deps hooks
@@ -102,7 +102,8 @@ hooks:
 	@git config core.hooksPath .githooks
 	@echo "git hooks installed (.githooks/pre-commit)"
 
-ci: typecheck test
+ci: node-deps
+	$(NPM) run check
 
 clean:
 	rm -rf worker/build worker/dist artifacts
