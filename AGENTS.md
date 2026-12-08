@@ -647,6 +647,7 @@ make llm-stub    # the canned LLM a local node calls for AI flows
 a deploy in headless Chromium: authoring, all four card types in a study
 session, deck paging, suspend, `.apkg` export and import, notify prefs. It
 fails on any CSP violation, page error, app 4xx/5xx or bounce to sign-in,
+runs axe on each page in both color schemes (`e2e/lib/axe.mjs`),
 and uses no AI. It writes data, so it refuses the production hosts, any
 secret but `sk_test_`, and any target serving a live publishable key. The
 user it creates is deleted in a `finally`, and each run first sweeps users a

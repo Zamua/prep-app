@@ -8,7 +8,7 @@ export default defineConfig({
   outputDir: join(tmpdir(), "prep-e2e"),
   workers: 1,
   retries: 0,
-  timeout: 120_000,
+  timeout: 240_000,
   reporter: "list",
   // Traces and videos would record the sign-in ticket and testing token.
   use: {trace: "off", video: "off", screenshot: "off", actionTimeout: 15_000, navigationTimeout: 15_000},

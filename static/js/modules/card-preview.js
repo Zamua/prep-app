@@ -36,14 +36,8 @@ export function init() {
   // Delegated: cards appended later need no wiring.
   document.addEventListener("click", (e) => {
     const card = e.target.closest(".qcard");
-    if (!card || e.target.closest(INTERACTIVE_SELECTOR)) return;
-    openPreview(card);
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter" && e.key !== " ") return;
-    const card = e.target.closest(".qcard");
-    if (!card || e.target.closest("form, button, summary, a, input, textarea")) return;
-    e.preventDefault();
+    const control = e.target.closest(INTERACTIVE_SELECTOR);
+    if (!card || (control && !control.matches(".qcard-open"))) return;
     openPreview(card);
   });
 }

@@ -11,7 +11,7 @@
 {% block main %}
 <div class="study-toast" data-study-toast hidden role="status"></div>
 
-<main class="folio" data-study-root
+<div class="folio" data-study-root
       data-deck="{{ deck_name }}"
       data-session-id="{{ session_id or '' }}"
       data-sign-in-url="{{ sign_in_url or '' }}">
@@ -23,7 +23,7 @@
       <p><a href="{{ root }}/deck/{{ deck_name }}">Back to the deck</a></p>
     </noscript>
   </section>
-</main>
+</div>
 
 <script type="module" src="{{ root }}/static/js/v{{ build_token|default(0) }}/study/online-host.js"></script>
 {% endblock %}

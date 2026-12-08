@@ -15,7 +15,16 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.qcard:focus-visible {
+/* The prompt is the card's keyboard control; a pointer can hit anywhere. */
+.qcard-open {
+  all: unset;
+  display: block;
+  width: 100%;
+  cursor: pointer;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.qcard:has(.qcard-open:focus-visible) {
   outline: 2px solid var(--quill);
   outline-offset: 2px;
 }
