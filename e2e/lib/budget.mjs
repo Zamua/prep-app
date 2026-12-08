@@ -11,12 +11,18 @@ const assets = new Map();
 export async function cacheStatic(context, origin) {
   await context.route(`${origin}/static/**`, async (route) => {
     const url = route.request().url();
-    if (!assets.has(url)) {
-      const response = await route.fetch({headers: {...route.request().headers(), "x-activity-skip": "1"}});
-      if (response.status() !== 200) return route.fulfill({response});
-      assets.set(url, {status: 200, headers: response.headers(), body: await response.body()});
+    try {
+      if (!assets.has(url)) {
+        const response = await route.fetch({headers: {...route.request().headers(), "x-activity-skip": "1"}});
+        if (response.status() !== 200) return await route.fulfill({response});
+        assets.set(url, {status: 200, headers: response.headers(), body: await response.body()});
+      }
+      await route.fulfill(assets.get(url));
+    } catch (error) {
+      // The context closed under the request. Thrown from a route handler it
+      // would take the worker down, and the account's cleanup with it.
+      if (!/closed|budget/i.test(error.message)) throw error;
     }
-    return route.fulfill(assets.get(url));
   });
 }
 
