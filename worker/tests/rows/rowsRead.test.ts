@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { workerEnv } from '../api/harness.js';
 import { buildAccount, DECKS, NOW, REALISTIC, type Account, type AccountShape } from './account.js';
 import { Day } from './day.js';
-import { BIG_DECK, buildLibrary, LIBRARY_CARDS, LIBRARY_DUE } from './library.js';
+import { BIG_DECK, buildLibrary, LIBRARY_CARDS, LIBRARY_DUE, TRIVIA_CARDS } from './library.js';
 import { DECK_PAGE_SIZE } from '../../app/decks/pages.js';
 import { unboundedLoops } from './plans.js';
 import { Recorder, snapshot, type Snapshot } from './recorder.js';
@@ -64,7 +64,7 @@ async function recordDay(shape: AccountShape): Promise<RecordedDay> {
  * reviews its counters have not taken in. The deck page also counts the due
  * cards, off the due index: two rows for each one the account has. */
 const PAGE_CEILINGS: Record<string, number> = {
-  dashboard: 1_100,
+  dashboard: 600,
   'deck page': 4 * DECK_PAGE_SIZE + 2 * LIBRARY_DUE + 100,
   'deck page, next cards': 4 * DECK_PAGE_SIZE + 100,
   // Every card goes to the device: its question and its schedule.
@@ -73,16 +73,15 @@ const PAGE_CEILINGS: Record<string, number> = {
 
 /** The loops on those pages that still grow with what the account holds. */
 const PAGE_WALKS: Record<string, string[]> = {
-  // A trivia deck's mastery figures are counted from its cards.
-  dashboard: ['questions: SEARCH q USING COVERING INDEX idx_questions_deck (deck_id=?)'],
+  dashboard: [],
   'deck page': [],
   'deck page, next cards': [],
   // The snapshot is the whole library, by design.
   'offline snapshot': ['questions: SCAN q'],
 };
 
-async function recordPages(reviewsPerCard: number): Promise<RecordedDay> {
-  const account = await buildLibrary(loggingEnv(), reviewsPerCard);
+async function recordPages(reviewsPerCard: number, triviaCards = TRIVIA_CARDS): Promise<RecordedDay> {
+  const account = await buildLibrary(loggingEnv(), reviewsPerCard, triviaCards);
   const snap = snapshot(account.storage);
   const rec = new Recorder(account.storage);
   const day = new Day(account.env, account);
@@ -100,12 +99,14 @@ let lived: RecordedDay;
 let older: RecordedDay;
 let library: RecordedDay;
 let studiedLibrary: RecordedDay;
+let triviaLibrary: RecordedDay;
 
 beforeAll(async () => {
   lived = await recordDay(REALISTIC);
   older = await recordDay(HISTORY);
   library = await recordPages(10);
   studiedLibrary = await recordPages(30);
+  triviaLibrary = await recordPages(10, 10 * TRIVIA_CARDS);
 }, 60_000);
 
 describe('the plans behind the dashboard and the deck page', () => {
@@ -142,7 +143,7 @@ describe.skipIf(WORKERD === null)('rows read per request, measured by workerd', 
 
   beforeAll(async () => {
     workerd = await Workerd.start(WORKERD!);
-    for (const day of [lived, older, library, studiedLibrary]) tallies.set(day, await workerd.replay(day.snap, day.rec.statements, day.rec.counts));
+    for (const day of [lived, older, library, studiedLibrary, triviaLibrary]) tallies.set(day, await workerd.replay(day.snap, day.rec.statements, day.rec.counts));
     if (process.env['PREP_ROWS_REPORT']) {
       const rows = [...tallies.get(lived)!.keys()].map((label) => ({
         label,
@@ -151,7 +152,7 @@ describe.skipIf(WORKERD === null)('rows read per request, measured by workerd', 
         written: Math.round(tallies.get(lived)!.get(label)!.written / tallies.get(lived)!.get(label)!.requests),
       }));
       console.table(rows);
-      console.table(Object.keys(PAGE_CEILINGS).map((label) => ({ label, '10 reviews a card': perRequest(library, label), '30 reviews a card': perRequest(studiedLibrary, label) })));
+      console.table(Object.keys(PAGE_CEILINGS).map((label) => ({ label, '10 reviews a card': perRequest(library, label), '30 reviews a card': perRequest(studiedLibrary, label), '10x trivia': perRequest(triviaLibrary, label) })));
     }
   }, 60_000);
 
@@ -171,12 +172,15 @@ describe.skipIf(WORKERD === null)('rows read per request, measured by workerd', 
     });
   }
 
-  it('dashboard: two rows per card due and per trivia card, never the review history', () => {
+  it('dashboard: the same rows for ten times the trivia cards', () => {
+    expect(perRequest(triviaLibrary, 'dashboard')).toBe(perRequest(library, 'dashboard'));
+  });
+
+  it('dashboard: two rows per card due, never the review history or the trivia cards', () => {
     for (const day of [lived, older]) {
       const db = day.account.storage.db;
-      const trivia = (db.prepare('SELECT COUNT(*) AS n FROM trivia_queue').get() as { n: number }).n;
       const due = (db.prepare('SELECT COUNT(*) AS n FROM cards WHERE next_due <= ?').get(NOW.replace('Z', '+00:00')) as { n: number }).n;
-      expect(perRequest(day, 'dashboard')).toBeLessThanOrEqual(2 * trivia + 2 * due + 200);
+      expect(perRequest(day, 'dashboard')).toBeLessThanOrEqual(2 * due + 200);
     }
   });
 

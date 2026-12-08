@@ -14,7 +14,7 @@ export const BIG_DECK = 'distributed-systems';
 export const BIG_CARDS = 1000;
 export const SRS_DECKS = 19;
 const SMALL_CARDS = 100;
-const TRIVIA_CARDS = 200;
+export const TRIVIA_CARDS = 200;
 /** Every card the library holds, trivia included. */
 export const LIBRARY_CARDS = BIG_CARDS + (SRS_DECKS - 1) * SMALL_CARDS + TRIVIA_CARDS;
 /** One card in twenty is due now. */
@@ -25,8 +25,9 @@ const DAY = 86_400_000;
 
 const iso = (ms: number) => new Date(ms).toISOString().replace('.000Z', '+00:00');
 
-/** `reviewsPerCard` is the history: the cards and what is due stay the same. */
-export async function buildLibrary(state: WorkerEnv, reviewsPerCard = 10): Promise<Account> {
+/** `reviewsPerCard` is the history: the cards and what is due stay the same.
+ * `triviaCards` is the size of the trivia deck, three quarters of it answered. */
+export async function buildLibrary(state: WorkerEnv, reviewsPerCard = 10, triviaCards = TRIVIA_CARDS): Promise<Account> {
   const { env } = state;
   await seed(env, 'empty', SEED_USER);
   const storage = state.userStorage(SEED_USER);
@@ -47,7 +48,7 @@ export async function buildLibrary(state: WorkerEnv, reviewsPerCard = 10): Promi
     }
     const trivia = repos.decks.createTrivia('trivia-mix', { topic: 'general knowledge', intervalMinutes: 60 });
     deckIds.set('trivia-mix', trivia);
-    for (let i = 0; i < TRIVIA_CARDS; i++) {
+    for (let i = 0; i < triviaCards; i++) {
       const qid = repos.questions.add(trivia, { type: 'short', prompt: `trivia ${i}`, answer: `a-${i}` });
       repos.trivia.importEntry(qid, i, { lastAnsweredAt: i % 4 === 0 ? null : iso(now - DAY), lastAnsweredCorrectly: i % 4 === 0 ? null : i % 3 === 0 ? 0 : 1 });
   }

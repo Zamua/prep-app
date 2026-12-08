@@ -505,16 +505,19 @@ prints the figures (`WORKERD=/path/to/workerd` for another binary). Without
 a binary they are skipped with a warning. The deck page lists its newest
 cards `DECK_PAGE_SIZE` at a time (by id, off the deck index) and appends the
 next ones from `/deck/<name>/cards`, so it never walks a whole deck. The
-dashboard still counts a trivia deck's mastery from its cards, and the
 offline snapshot is every SRS card by design.
 
-**Two counts are kept instead of counted**, and both are derived:
+**Three counts are kept instead of counted**, and all are derived:
 
 - `deck_card_counts` is maintained by triggers on `questions`, so every
   insert, delete and move counts itself. It is not a data table: a copy of
   the data tables rebuilds it, and a cell image restore drops the triggers
   while it loads. A trigger writes behind the read cache's attribution, so
   its target belongs in `TRIGGERED` (`readCache.ts`).
+- `deck_trivia_counts` (a trivia deck's total, unanswered, wrong and
+  mastered) is kept the same way by triggers on `trivia_queue` and
+  `questions`. A question's delete is counted out before the question goes,
+  because the cascaded queue row can no longer name its deck.
 - `cards.review_count` and `right_count` cover the card's reviews up to
   `counted_through`. The review's own `cards` update folds the rest in, so
   counting costs no extra row written, and a reader adds whatever lies past

@@ -14,7 +14,7 @@ import type { CellStorage, Row, Sql, SqlCursor } from './storage.js';
  * statement that deletes rows (a DELETE, or a REPLACE resolving a conflict)
  * writes too. No foreign key acts on update. A test holds this to the schema. */
 export const CASCADES: Readonly<Record<string, readonly string[]>> = {
-  decks: ['deck_card_counts', 'questions', 'study_sessions', 'trivia_sessions'],
+  decks: ['deck_card_counts', 'deck_trivia_counts', 'questions', 'study_sessions', 'trivia_sessions'],
   questions: ['cards', 'reviews', 'study_session_answers', 'trivia_queue'],
   study_sessions: ['study_session_answers'],
 };
@@ -22,7 +22,8 @@ export const CASCADES: Readonly<Record<string, readonly string[]>> = {
 /** Tables a write to the key table also writes through the schema's triggers.
  * A test holds this to the schema. */
 export const TRIGGERED: Readonly<Record<string, readonly string[]>> = {
-  questions: ['deck_card_counts'],
+  questions: ['deck_card_counts', 'deck_trivia_counts'],
+  trivia_queue: ['deck_trivia_counts'],
 };
 
 const triggered = (tables: readonly string[]): string[] => [...new Set(tables.flatMap((t) => [t, ...(TRIGGERED[t] ?? [])]))];

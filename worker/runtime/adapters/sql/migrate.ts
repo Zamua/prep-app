@@ -1,7 +1,7 @@
 // Versioned, idempotent migrations for each cell class. Every step is
 // re-runnable (IF NOT EXISTS, column checks) and the version is written
 // last, so a step that fails mid-way replays on the next activation.
-import { AUTOINCREMENT_TABLES, DECK_COUNTS, DIRECTORY_SCHEMA, JOB_SCHEMA, LIMITER_SCHEMA, READ_INDEXES, USER_SCHEMA } from './schema.js';
+import { AUTOINCREMENT_TABLES, DECK_COUNTS, DIRECTORY_SCHEMA, JOB_SCHEMA, LIMITER_SCHEMA, READ_INDEXES, TRIVIA_COUNTS, USER_SCHEMA } from './schema.js';
 import { ID_BLOCK } from '../../../domain/ids.js';
 import { Db, writeStatement, type Sql, type SqlValue } from './storage.js';
 
@@ -17,6 +17,7 @@ export const USER_MIGRATIONS: readonly Migration[] = [
   { version: 4, apply: addLearningSteps },
   { version: 5, apply: (db) => db.script(READ_INDEXES) },
   { version: 6, apply: addReadSummaries },
+  { version: 7, apply: addTriviaCounts },
 ];
 
 /** The read model `WorkflowRunner.status` answers from, on cells created
@@ -68,6 +69,17 @@ function addReadSummaries(db: Db): void {
   db.run(
     `INSERT INTO deck_card_counts (deck_id, cards) SELECT deck_id, COUNT(*) FROM questions WHERE true GROUP BY deck_id
        ON CONFLICT(deck_id) DO UPDATE SET cards = excluded.cards`,
+  );
+}
+
+/** Every figure is overwritten, so a replay counts nothing twice. */
+function addTriviaCounts(db: Db): void {
+  db.script(TRIVIA_COUNTS);
+  db.run(
+    `INSERT INTO deck_trivia_counts (deck_id, total, unanswered, wrong, mastered)
+       SELECT q.deck_id, COUNT(*), SUM(tq.last_answered_at IS NULL), SUM(tq.last_answered_correctly IS 0), SUM(tq.last_answered_correctly IS 1)
+         FROM trivia_queue tq JOIN questions q ON q.id = tq.question_id WHERE true GROUP BY q.deck_id
+       ON CONFLICT(deck_id) DO UPDATE SET total = excluded.total, unanswered = excluded.unanswered, wrong = excluded.wrong, mastered = excluded.mastered`,
   );
 }
 
