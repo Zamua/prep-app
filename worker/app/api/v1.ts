@@ -2,7 +2,7 @@
 // gate.
 import { CARD_FIELDS, type Question } from '../entities.js';
 import { detail, json, type ApiResult } from '../http.js';
-import type { DeckRepo, QuestionRepo, TriviaRepo } from '../ports.js';
+import type { DeckRepo, QuestionRepo, Transactions, TriviaRepo } from '../ports.js';
 import { RequestValidationError, missing, stringTooLong, stringTooShort, stringType } from '../validation.js';
 import { csvToDeck, deckToCsv, questionsForExport, type DeckIoRepos } from './deckIo.js';
 
@@ -13,6 +13,7 @@ export interface V1Repos extends DeckIoRepos {
   decks: DeckRepo;
   questions: QuestionRepo;
   trivia: TriviaRepo;
+  tx: Transactions;
 }
 
 /** The card fields the JSON view and the CSV exporter agree on. */

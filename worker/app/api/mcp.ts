@@ -4,6 +4,7 @@
 import { lacksChoices, OPTIONAL_FIELDS, pickOptional } from '../../domain/cards.js';
 import { parseIso } from '../../domain/time.js';
 import { ankiNotesToDeck } from '../decks/anki.js';
+import { addQuestion } from '../decks/service.js';
 import { buildApkg } from '../decks/ankiExport.js';
 import {
   ARCHIVE_TOO_LARGE,
@@ -238,7 +239,7 @@ const HANDLERS: Record<string, Handler> = {
     if (deckId === null) return toolError(`deck not found: '${deckName}'`);
     const built = buildNewQuestion(args);
     if ('isError' in built) return built;
-    return toolText(dumps({ id: repos.questions.add(deckId, built) }));
+    return toolText(dumps({ id: addQuestion(repos, deckId, built) }));
   },
 
   prep_update_card: (repos, args) => {
