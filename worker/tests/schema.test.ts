@@ -13,6 +13,7 @@ const COLUMNS: Record<string, string[]> = {
   byok_credentials: ["provider", "ciphertext", "key_prefix", "created_at", "last_used_at"],
   cards: ["question_id", "step", "next_due", "last_review", "stability", "difficulty", "fsrs_state", "learning_steps", "review_count", "right_count", "counted_through"],
   deck_card_counts: ["deck_id", "cards"],
+  deck_trivia_tail: ["deck_id", "position"],
   deck_trivia_counts: ["deck_id", "total", "unanswered", "wrong", "mastered"],
   decks: ["id", "name", "created_at", "context_prompt", "deck_type", "notification_interval_minutes", "last_notified_at", "notifications_enabled", "notification_ignored_streak", "trivia_session_size", "pinned_at", "notifications_muted_until", "desired_retention", "display_name"],
   grading_idempotency: ["idempotency_key", "question_id", "step", "next_due", "interval_minutes", "created_at"],
@@ -53,7 +54,7 @@ describe('the user cell schema', () => {
   });
 
   it('has exactly the tables the phase names', () => {
-    const expected = [...DATA_TABLES, 'profile', 'questions_idempotency', 'tombstone', 'schema_version', 'deck_card_counts', 'deck_trivia_counts'];
+    const expected = [...DATA_TABLES, 'profile', 'questions_idempotency', 'tombstone', 'schema_version', 'deck_card_counts', 'deck_trivia_counts', 'deck_trivia_tail'];
     expect(db.tables().sort()).toEqual([...new Set(expected)].sort());
   });
 
