@@ -60,7 +60,7 @@ const notifyDeps = (req: CellRequest): notify.NotifyDeps => ({
   vapidPublicKey: req.ports.vapidPublicKey,
 });
 
-const v1Repos = (req: CellRequest): v1.V1Repos => ({ decks: req.repos.decks, questions: req.repos.questions, trivia: req.repos.trivia });
+const v1Repos = (req: CellRequest): v1.V1Repos => ({ decks: req.repos.decks, questions: req.repos.questions, trivia: req.repos.trivia, tx: req.repos.tx });
 
 export const apiRoutes: readonly Route[] = [
   // ---- dashboard and the masthead badge ------------------------------------

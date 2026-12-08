@@ -3,6 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { csvToDeck } from '../app/api/deckIo.js';
 import { dispatch } from '../app/api/mcp.js';
+import { ankiNotesToDeck } from '../app/decks/anki.js';
 import { planInsert, toNewQuestion } from '../app/jobs/plan.js';
 import { computeStep, mergeModification } from '../app/jobs/transform.js';
 import { SqlJsApkg } from '../runtime/adapters/apkg.js';
@@ -24,7 +25,33 @@ const step = (text: string, input: Record<string, unknown>) => ({ site: 'job', i
 const insert = (c: Cell, card: Record<string, unknown>, prior: unknown[]) =>
   ({ site: 'owner', jobId: 'j', stepKey: `j-insert-${prior.length}`, input: { deckName: 'd' }, itemInput: card, outputs: { insert: [...prior] }, repos: c.repos }) as never;
 
+const queued = (c: Cell) => c.storage.rows('trivia_queue').map((r) => r['queue_position']);
+
 describe('card writes', () => {
+  it('a card added to a trivia deck over MCP joins the rotation', async () => {
+    const c = cell();
+    const deck = c.repos.decks.createTrivia('d', { topic: 't', intervalMinutes: 30 });
+    await addCard(c, { type: 'short' });
+    await addCard(c, { type: 'short', prompt: 'second' });
+    expect(queued(c)).toHaveLength(2);
+    expect(c.repos.trivia.pickNextForDeck(deck)).not.toBeNull();
+  });
+
+  it('an Anki note imported into a trivia deck joins the rotation', () => {
+    const c = cell();
+    c.repos.decks.createTrivia('d', { topic: 't', intervalMinutes: 30 });
+    ankiNotesToDeck(c.repos, 'd', [{ id: 1, flds: 'Front\x1fBack' } as never]);
+    expect(queued(c)).toHaveLength(1);
+  });
+
+  it('a card added to an SRS deck takes no queue row', async () => {
+    const c = cell();
+    c.repos.decks.create('d');
+    await addCard(c, { type: 'short' });
+    expect(stored(c)).toHaveLength(1);
+    expect(queued(c)).toEqual([]);
+  });
+
   it.each(['mcq', 'multi'])('MCP refuses a %s card with no choices', async (type) => {
     const c = cell();
     c.repos.decks.create('d');

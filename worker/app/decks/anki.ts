@@ -3,7 +3,8 @@
 // dropped, cloze notes are skipped. Reading the zipped sqlite is the
 // `ApkgReader` port's job; this half is pure.
 import type { NewQuestion } from '../entities.js';
-import type { ApkgNote, DeckRepo, QuestionRepo } from '../ports.js';
+import type { ApkgNote, DeckRepo, QuestionRepo, Transactions, TriviaRepo } from '../ports.js';
+import { addQuestion } from './service.js';
 import { rowCapMessage } from './importLimits.js';
 
 /** Anki's field separator in `notes.flds` (record separator, 0x1f). */
@@ -68,6 +69,8 @@ export interface AnkiImportOutcome {
 export interface AnkiImportRepos {
   decks: DeckRepo;
   questions: QuestionRepo;
+  trivia: TriviaRepo;
+  tx: Transactions;
 }
 
 export function ankiNotesToDeck(
@@ -125,7 +128,7 @@ export function ankiNotesToDeck(
 
     const question: NewQuestion = { type: 'short', prompt, answer };
     try {
-      repos.questions.add(deckId, question);
+      addQuestion(repos, deckId, question);
       existing.add(prompt);
       inserted++;
     } catch (e) {

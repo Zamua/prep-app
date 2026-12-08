@@ -8,10 +8,12 @@ export class SplitRejected extends Error {}
 
 /** Inserts the question and, on a trivia deck, puts it in the rotation:
  * a trivia deck picks from the queue, never from `cards`. */
-export function addQuestion(repos: UserRepos, deckId: number, q: NewQuestion): number {
-  const qid = repos.questions.add(deckId, q);
-  if (repos.decks.getType(deckId) === 'trivia') repos.trivia.appendCard(qid, deckId);
-  return qid;
+export function addQuestion(repos: Pick<UserRepos, 'decks' | 'questions' | 'trivia' | 'tx'>, deckId: number, q: NewQuestion): number {
+  return repos.tx.sync(() => {
+    const qid = repos.questions.add(deckId, q);
+    if (repos.decks.getType(deckId) === 'trivia') repos.trivia.appendCard(qid, deckId);
+    return qid;
+  });
 }
 
 /** Pausing a deck also abandons its in-progress sessions: resuming a deck
