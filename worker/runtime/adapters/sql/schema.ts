@@ -109,6 +109,43 @@ CREATE TRIGGER IF NOT EXISTS trg_trivia_counts_move AFTER UPDATE OF deck_id ON q
 END;
 `;
 
+// A deck's row stands for exactly its highest queue position, or is absent: a
+// trigger raises it, and drops it when the row holding it leaves or moves down,
+// for the next writer to find again.
+const raiseTail = (deck: string, position: string) => `UPDATE deck_trivia_tail SET position = ${position} WHERE deck_id = ${deck} AND position < ${position};`;
+const dropTail = (deck: string, leaving: string) => `DELETE FROM deck_trivia_tail WHERE deck_id = ${deck} AND position <= ${leaving};`;
+const positionOf = (question: string) => `(SELECT queue_position FROM trivia_queue WHERE question_id = ${question})`;
+
+/**
+ * Where a trivia deck's queue ends, so appending and answering need not walk
+ * the deck. A question's delete is handled before the question goes, as in
+ * `TRIVIA_COUNTS`.
+ */
+export const TRIVIA_TAIL = `
+CREATE TABLE IF NOT EXISTS deck_trivia_tail (
+  deck_id  INTEGER PRIMARY KEY REFERENCES decks(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS trg_trivia_tail_insert AFTER INSERT ON trivia_queue BEGIN
+  ${raiseTail(deckOf('NEW'), 'NEW.queue_position')}
+END;
+CREATE TRIGGER IF NOT EXISTS trg_trivia_tail_position AFTER UPDATE OF queue_position ON trivia_queue BEGIN
+  DELETE FROM deck_trivia_tail WHERE deck_id = ${deckOf('NEW')} AND position = OLD.queue_position AND NEW.queue_position < OLD.queue_position;
+  ${raiseTail(deckOf('NEW'), 'NEW.queue_position')}
+END;
+CREATE TRIGGER IF NOT EXISTS trg_trivia_tail_delete AFTER DELETE ON trivia_queue BEGIN
+  ${dropTail(deckOf('OLD'), 'OLD.queue_position')}
+END;
+CREATE TRIGGER IF NOT EXISTS trg_trivia_tail_question_delete BEFORE DELETE ON questions BEGIN
+  ${dropTail('OLD.deck_id', positionOf('OLD.id'))}
+END;
+CREATE TRIGGER IF NOT EXISTS trg_trivia_tail_move AFTER UPDATE OF deck_id ON questions WHEN OLD.deck_id IS NOT NEW.deck_id BEGIN
+  ${dropTail('OLD.deck_id', positionOf('NEW.id'))}
+  UPDATE deck_trivia_tail SET position = tq.queue_position FROM trivia_queue tq
+    WHERE tq.question_id = NEW.id AND deck_trivia_tail.deck_id = NEW.deck_id AND deck_trivia_tail.position < tq.queue_position;
+END;
+`;
+
 export const USER_SCHEMA = `
 CREATE TABLE IF NOT EXISTS profile (
   id                   TEXT PRIMARY KEY,
@@ -263,7 +300,7 @@ CREATE TABLE IF NOT EXISTS trivia_queue (
   last_answered_correctly INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_trivia_queue_pos ON trivia_queue(queue_position);
-${TRIVIA_COUNTS}
+${TRIVIA_COUNTS}${TRIVIA_TAIL}
 CREATE TABLE IF NOT EXISTS notifications_log (
   id      INTEGER PRIMARY KEY AUTOINCREMENT,
   sent_at TEXT NOT NULL,

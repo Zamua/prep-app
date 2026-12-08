@@ -16,10 +16,10 @@ export const SRS_DECKS = 19;
 const SMALL_CARDS = 100;
 export const TRIVIA_CARDS = 200;
 /** Every card the library holds, trivia included. */
-export const LIBRARY_CARDS = BIG_CARDS + (SRS_DECKS - 1) * SMALL_CARDS + TRIVIA_CARDS;
+export const LIBRARY_CARDS = BIG_CARDS + (SRS_DECKS - 1) * SMALL_CARDS + 2 * TRIVIA_CARDS;
 /** One card in twenty is due now. */
 const DUE_EVERY = 20;
-/** SRS cards due, and the trivia cards, which count as due until answered. */
+/** SRS cards due, and one trivia deck's worth of cards, which count as due until answered. */
 export const LIBRARY_DUE = (BIG_CARDS + (SRS_DECKS - 1) * SMALL_CARDS) / DUE_EVERY + TRIVIA_CARDS;
 const DAY = 86_400_000;
 
@@ -52,7 +52,15 @@ export async function buildLibrary(state: WorkerEnv, reviewsPerCard = 10, trivia
       const qid = repos.questions.add(trivia, { type: 'short', prompt: `trivia ${i}`, answer: `a-${i}` });
       repos.trivia.importEntry(qid, i, { lastAnsweredAt: i % 4 === 0 ? null : iso(now - DAY), lastAnsweredCorrectly: i % 4 === 0 ? null : i % 3 === 0 ? 0 : 1 });
   }
-  USER_MIGRATIONS.find((m) => m.version === 6)!.apply(new Db(storage.sql));
+    // A second trivia deck whose positions interleave with the first's, so a
+    // deck's last position cannot be found by walking the positions of all.
+    const quiet = repos.decks.createTrivia('trivia-quiet', { topic: 'rivers', intervalMinutes: 60 });
+    deckIds.set('trivia-quiet', quiet);
+    for (let i = 0; i < triviaCards; i++) {
+      const qid = repos.questions.add(quiet, { type: 'short', prompt: `river ${i}`, answer: `r-${i}` });
+      repos.trivia.importEntry(qid, i, { lastAnsweredAt: iso(now - DAY), lastAnsweredCorrectly: 1 });
+    }
+  for (const m of USER_MIGRATIONS.filter((m) => m.version === 6 || m.version === 8)) m.apply(new Db(storage.sql));
   const token = await mintToken(storage, SEED_USER, 'mcp');
   return { env, storage, token, answers: new Map(), deckIds };
 }

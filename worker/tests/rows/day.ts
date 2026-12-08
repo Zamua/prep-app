@@ -93,6 +93,23 @@ export class Day {
     if (res.status !== 201) throw new Error(`in-app add: ${res.status} ${await res.text()}`);
   }
 
+  // ---- trivia ---------------------------------------------------------------
+
+  /** A right answer, which the stored answer settles with no model. */
+  async answerTrivia(questionId: number, answer: string): Promise<void> {
+    await this.send(`/trivia/${questionId}/answer`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: ORIGIN, accept: 'text/html' }, body: new URLSearchParams({ answer }).toString() });
+  }
+
+  async sessionAnswerTrivia(deck: string, questionId: number, answer: string): Promise<void> {
+    await this.send(`/trivia/session/${deck}/answer`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: ORIGIN, accept: 'text/html' }, body: new URLSearchParams({ answer, cards: String(questionId), done: '' }).toString() });
+  }
+
+  /** The card form, which puts a trivia deck's card in its rotation. */
+  async formAddTrivia(deck: string, n: number): Promise<void> {
+    const res = await this.send(`/deck/${deck}/question/new`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: ORIGIN, accept: 'text/html' }, body: new URLSearchParams({ type: 'short', prompt: `form card ${n}`, answer: `form answer ${n}` }).toString() });
+    if (res.status !== 303) throw new Error(`form add: ${res.status}`);
+  }
+
   // ---- reads ----------------------------------------------------------------
 
   async get(path: string): Promise<void> {

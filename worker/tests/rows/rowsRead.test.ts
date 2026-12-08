@@ -93,6 +93,24 @@ async function recordPages(reviewsPerCard: number, triviaCards = TRIVIA_CARDS): 
   return { account, snap, rec };
 }
 
+const TRIVIA_LABELS = ['trivia answer', 'trivia session answer', 'trivia add card'];
+
+async function recordTrivia(triviaCards: number): Promise<RecordedDay> {
+  const account = await buildLibrary(loggingEnv(), 1, triviaCards);
+  const snap = snapshot(account.storage);
+  const rec = new Recorder(account.storage);
+  const day = new Day(account.env, account);
+  const ids = (account.storage.db.prepare('SELECT id FROM questions WHERE deck_id = ? ORDER BY id').all(account.deckIds.get('trivia-mix')!) as { id: number }[]).map((r) => r.id);
+  for (let i = 0; i < 3; i++) {
+    await rec.during('trivia answer', () => day.answerTrivia(ids[i]!, `a-${i}`));
+    await rec.during('trivia session answer', () => day.sessionAnswerTrivia('trivia-mix', ids[i + 3]!, `a-${i + 3}`));
+    await rec.during('trivia add card', () => day.formAddTrivia('trivia-quiet', i));
+  }
+  const answered = account.storage.db.prepare("SELECT COUNT(*) AS n FROM trivia_queue WHERE last_answered_at > ?").get('2026') as { n: number };
+  expect(answered.n).toBeGreaterThanOrEqual(6);
+  return { account, snap, rec };
+}
+
 const HISTORY: AccountShape = { ...REALISTIC, history: 3 };
 
 let lived: RecordedDay;
@@ -100,6 +118,8 @@ let older: RecordedDay;
 let library: RecordedDay;
 let studiedLibrary: RecordedDay;
 let triviaLibrary: RecordedDay;
+let answers: RecordedDay;
+let manyAnswers: RecordedDay;
 
 beforeAll(async () => {
   lived = await recordDay(REALISTIC);
@@ -107,6 +127,8 @@ beforeAll(async () => {
   library = await recordPages(10);
   studiedLibrary = await recordPages(30);
   triviaLibrary = await recordPages(10, 10 * TRIVIA_CARDS);
+  answers = await recordTrivia(TRIVIA_CARDS);
+  manyAnswers = await recordTrivia(10 * TRIVIA_CARDS);
 }, 60_000);
 
 describe('the plans behind the dashboard and the deck page', () => {
@@ -115,6 +137,16 @@ describe('the plans behind the dashboard and the deck page', () => {
       const statements = library.rec.statements.filter((s) => s.label === label);
       expect(statements.length).toBeGreaterThan(0);
       expect(unboundedLoops(library.account.storage.db, statements)).toEqual(walks);
+    });
+  }
+});
+
+describe('the plans behind a trivia answer and a trivia card', () => {
+  for (const label of TRIVIA_LABELS) {
+    it(`${label}: every loop is bounded`, () => {
+      const statements = answers.rec.statements.filter((s) => s.label === label);
+      expect(statements.length).toBeGreaterThan(0);
+      expect(unboundedLoops(answers.account.storage.db, statements)).toEqual([]);
     });
   }
 });
@@ -143,7 +175,7 @@ describe.skipIf(WORKERD === null)('rows read per request, measured by workerd', 
 
   beforeAll(async () => {
     workerd = await Workerd.start(WORKERD!);
-    for (const day of [lived, older, library, studiedLibrary, triviaLibrary]) tallies.set(day, await workerd.replay(day.snap, day.rec.statements, day.rec.counts));
+    for (const day of [lived, older, library, studiedLibrary, triviaLibrary, answers, manyAnswers]) tallies.set(day, await workerd.replay(day.snap, day.rec.statements, day.rec.counts));
     if (process.env['PREP_ROWS_REPORT']) {
       const rows = [...tallies.get(lived)!.keys()].map((label) => ({
         label,
@@ -152,6 +184,8 @@ describe.skipIf(WORKERD === null)('rows read per request, measured by workerd', 
         written: Math.round(tallies.get(lived)!.get(label)!.written / tallies.get(lived)!.get(label)!.requests),
       }));
       console.table(rows);
+      console.table(TRIVIA_LABELS.map((label) => ({ label, read: perRequest(answers, label), 'read, 10x trivia': perRequest(manyAnswers, label), written: tallies.get(answers)!.get(label)!.written / tallies.get(answers)!.get(label)!.requests })));
+      for (const label of TRIVIA_LABELS) console.log(label, unboundedLoops(answers.account.storage.db, answers.rec.statements.filter((s) => s.label === label)));
       console.table(Object.keys(PAGE_CEILINGS).map((label) => ({ label, '10 reviews a card': perRequest(library, label), '30 reviews a card': perRequest(studiedLibrary, label), '10x trivia': perRequest(triviaLibrary, label) })));
     }
   }, 60_000);
@@ -183,6 +217,15 @@ describe.skipIf(WORKERD === null)('rows read per request, measured by workerd', 
       expect(perRequest(day, 'dashboard')).toBeLessThanOrEqual(2 * due + 200);
     }
   });
+
+  // The cards no trivia answer has reached are still walked by the alarm's
+  // plan, so what the answer itself adds is measured against those.
+  for (const label of TRIVIA_LABELS) {
+    it(`${label}: no walk of the deck`, () => {
+      const unanswered = (day: RecordedDay) => (day.account.storage.db.prepare('SELECT COUNT(*) AS n FROM trivia_queue WHERE last_answered_at IS NULL').get() as { n: number }).n;
+      expect(Math.round(perRequest(manyAnswers, label) - perRequest(answers, label))).toBeLessThanOrEqual(unanswered(manyAnswers) - unanswered(answers));
+    });
+  }
 
   it('deck page: bounded by the cards it lists and the cards due', () => {
     for (const day of [lived, older]) {

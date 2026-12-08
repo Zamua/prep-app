@@ -13,7 +13,7 @@ import type { Statement } from './recorder.js';
 
 /** Tables a request may read whole: one row, or one row per deck, device or
  * table. */
-export const SMALL_TABLES = new Set(['profile', 'tombstone', 'schema_version', 'decks', 'push_subscriptions', 'deck_card_counts', 'deck_trivia_counts', 'byok_credentials', 'sqlite_sequence']);
+export const SMALL_TABLES = new Set(['profile', 'tombstone', 'schema_version', 'decks', 'push_subscriptions', 'deck_card_counts', 'deck_trivia_counts', 'deck_trivia_tail', 'byok_credentials', 'sqlite_sequence']);
 
 /** Index walks bounded by current work rather than by history, keyed by the
  * index and the constraint the plan walks it with, or by the index alone for a
