@@ -147,6 +147,10 @@ async function auditPages(page, deck, audit) {
     await page.goto(path, {waitUntil: "networkidle"});
     await audit(page, path.replace(deck, "<deck>"));
   }
+  await page.goto(`/deck/${deck}`);
+  const edit = await page.locator('a.qcard-action[href$="/edit"]').first().getAttribute("href");
+  await page.goto(edit, {waitUntil: "networkidle"});
+  await audit(page, "/question/<id>/edit");
   // Narrow screens drop the card actions' labels, leaving icons.
   const desktop = page.viewportSize();
   await page.setViewportSize({width: 390, height: 844});
